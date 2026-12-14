@@ -98,9 +98,19 @@ public final class AbstentionPolicy {
                                   double vectorThreshold,
                                   double bm25Threshold) {
         boolean hasVector = signals.vectorTop1() != null;
-        boolean hasBm25 = signals.bm25Top1() != null && bm25Threshold > 0;
+        // 「有 BM25 信号」和「BM25 参与投票」是两件事：
+        // 0.0 是「跑了但零命中」的合法信号，必须能投票（or 规则下就是反对票）；
+        // bm25Threshold <= 0 才关闭投票权，但不该把已经找到的结果说成「没有候选」。
+        boolean hasBm25Signal = signals.bm25Top1() != null;
+        boolean hasBm25 = hasBm25Signal && bm25Threshold > 0;
         if (!hasVector && !hasBm25) {
-            // 两路都拿不到分：要么索引是空的，要么模式既不查向量也不查 BM25。
+            if (hasBm25Signal && signals.bm25Top1() > 0) {
+                // 只有 BM25 有分，但投票被配置关掉了：放行。
+                // 这里如果走 no_candidates，mode=bm25 + bm25-threshold=0 会把
+                // 明明命中的查询全部拒掉 —— 关一路投票变成了关整个功能。
+                return Decision.answer();
+            }
+            // 两路都没有可用信号：要么索引是空的，要么模式既不查向量也不查 BM25。
             // 这种情况「没有结果」就是正确答案，但理由要说清楚，别让人以为是阈值卡掉了。
             return new Decision(true, "no_candidates");
         }

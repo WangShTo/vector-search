@@ -52,16 +52,25 @@ bench/results/*
 !bench/results/recall-baseline.json
 !bench/results/concurrent-baseline.json
 !bench/results/concurrent-optimized.json
-# 量化对比要跑两次 10 万点建图（f32 68s + sq8 168s），本机复跑成本不低，数据一并提交
+# 量化对比（10 万点 f32 vs 融合 SIMD SQ8）
 !bench/results/quantization.json
 # 绑核并发数据：报告第四节的两张表完全由这两个文件生成，不提交等于数字没有来源。
-# 跑一轮要十几分钟（每档 8 次测量 × 两种规模），也没必要复跑。
 !bench/results/concurrent-pinned.json
 !bench/results/concurrent-pinned-5k.json
-# 权重扫描：报告第八节的两张表由它生成。跑一轮要重启 11 次服务（约 10 分钟），
-# 不提交等于「加权比等权好」这句话没有数据来源。
+# 权重扫描：报告第八节的两张表由它生成。
 !bench/results/rrf-weights.json
+# 分块消融、拒答、过滤检索、融合 SIMD 与零分配 GC 基准
+!bench/results/chunk-ablation.json
+!bench/results/abstain-natural.json
+!bench/results/abstain-combined-natural.json
+!bench/results/filtered-search.json
+!bench/results/jmh-distance.json
+!bench/results/jmh-search-gc.json
 eval/results/
+
+# 本地 Agent 与编排运行日志（不入库）
+.dsh/
+.agents/
 
 # 服务运行日志（dev.ps1 产生）
 logs/

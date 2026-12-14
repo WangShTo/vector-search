@@ -6,6 +6,7 @@ import com.vectorsearch.core.TextSplitter;
 import com.vectorsearch.service.DocumentStore;
 import com.vectorsearch.service.IndexMaintenanceService;
 import com.vectorsearch.service.SearchService;
+import com.vectorsearch.service.SparseIndexManager;
 import com.vectorsearch.service.VectorIndexManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,17 +49,20 @@ public class DocumentController {
     private final DocumentStore documentStore;
     private final SearchService searchService;
     private final VectorIndexManager indexManager;
+    private final SparseIndexManager sparseIndexManager;
     private final VectorSearchProperties properties;
     private final IndexMaintenanceService maintenance;
 
     public DocumentController(DocumentStore documentStore,
                               SearchService searchService,
                               VectorIndexManager indexManager,
+                              SparseIndexManager sparseIndexManager,
                               VectorSearchProperties properties,
                               IndexMaintenanceService maintenance) {
         this.documentStore = documentStore;
         this.searchService = searchService;
         this.indexManager = indexManager;
+        this.sparseIndexManager = sparseIndexManager;
         this.properties = properties;
         this.maintenance = maintenance;
     }
@@ -123,7 +127,12 @@ public class DocumentController {
     public MutationResult clear() {
         int before = documentStore.count();
         log.warn("清空知识库，共 {} 篇文档", before);
-        indexManager.reset(VectorIndexManager.TYPE_HNSW);
+        // 保留当前索引类型：hnsw-sq8 / brute-force 不能被清空操作悄悄换成 hnsw。
+        // 切换类型会改变内存占用和 recall，用户没要求就不该变。
+        String currentType = indexManager.indexType();
+        indexManager.reset(currentType);
+        // 三份状态必须一起清：只清向量会留下「BM25 还能搜到、原文却没了」的错位
+        sparseIndexManager.clear();
         documentStore.clear();
         persistQuietly("清空");
         return new MutationResult(before, 0, 0);
@@ -161,8 +170,17 @@ public class DocumentController {
             requests.add(new IndexDocumentRequest(id, chunk));
         }
 
-        searchService.index(requests,
-                DocumentStore.DocMeta.of(file.getOriginalFilename(), System.currentTimeMillis()));
+        // 按 64 条一批调用 /embed + 索引。
+        // 一次上传可能切出几百上千块，整批发给模型服务会在 5 秒
+        //（model-timeout-ms）后超时，然后整批失败 —— 前面已编码的也白费。
+        // 分批之后单次请求稳定在超时以内，失败也只影响 64 条。
+        DocumentStore.DocMeta meta =
+                DocumentStore.DocMeta.of(file.getOriginalFilename(), System.currentTimeMillis());
+        int batchSize = 64;
+        for (int from = 0; from < requests.size(); from += batchSize) {
+            int to = Math.min(from + batchSize, requests.size());
+            searchService.index(requests.subList(from, to), meta);
+        }
         persistQuietly("上传");
         log.info("已导入 {}: {} 个字符 -> {} 个分块 (id {}..{})",
                 file.getOriginalFilename(), text.length(), chunks.size(), firstId, lastId);

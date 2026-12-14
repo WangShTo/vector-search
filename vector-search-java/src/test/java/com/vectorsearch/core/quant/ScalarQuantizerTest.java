@@ -91,6 +91,31 @@ class ScalarQuantizerTest {
     }
 
     @Test
+    void 融合内积内核与解码结果一致() {
+        // 513 不是 4×lane 的整数倍，能同时覆盖 SIMD 主体与标量尾巴
+        Random random = new Random(17L);
+        int length = 513;
+        float scale = ScalarQuantizer.recommendedScale(length);
+        float invScale = 1f / scale;
+
+        float[] query = new float[length];
+        byte[] codes = new byte[length];
+        for (int i = 0; i < length; i++) {
+            query[i] = random.nextFloat() * 2f - 1f;
+            codes[i] = (byte) (random.nextInt(255) - 127);
+        }
+
+        float[] decoded = new float[length];
+        ScalarQuantizer.decode(codes, 0, decoded, 0, length, scale);
+        float expected = com.vectorsearch.core.DistanceMetrics.dot(query, decoded);
+        float fused = com.vectorsearch.core.DistanceMetricsSimd.dotFloatByte(
+                query, 0, codes, 0, length, invScale);
+
+        assertEquals(expected, fused, Math.max(1e-6f, Math.abs(expected) * 1e-5f),
+                "融合内核应等价于「解码后点积」，误差只来自浮点累加顺序");
+    }
+
+    @Test
     void 代号解析与每向量字节数() {
         assertEquals(Quantization.NONE, Quantization.fromCode("f32"));
         assertEquals(Quantization.SQ8, Quantization.fromCode("SQ8"));

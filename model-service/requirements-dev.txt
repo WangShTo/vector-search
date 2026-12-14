@@ -1,10 +1,15 @@
 # 开发与 CI 额外需要的依赖。
 #
-# 这里只有 pytest：测试只需要 numpy（已在 requirements.txt）+ pytest，
-# **不需要** torch / sentence-transformers。
-# 原因见 tests/test_dynamic_batcher.py 顶部：DynamicBatcher 通过构造参数
-# 接收 encode_fn，推理被注入进来，所以批处理逻辑可以脱离模型测试。
+# 测试只需要 numpy + pytest + FastAPI/httpx（TestClient 依赖 httpx），
+# **不需要** torch / sentence-transformers：
+#   - DynamicBatcher 通过构造参数接收 encode_fn，推理被注入进来；
+#   - LazyReranker 的模型在 _ensure_loaded 里才 import，
+#     测试直接替换 reranker._model 为假模型即可。
 #
-#   pip install -r requirements.txt -r requirements-dev.txt
+#   pip install -r requirements-dev.txt
 #   python -m pytest tests -q
 pytest>=8
+httpx>=0.27,<1.0
+fastapi>=0.115,<1.0
+pydantic>=2.9,<3.0
+numpy>=1.26,<3.0

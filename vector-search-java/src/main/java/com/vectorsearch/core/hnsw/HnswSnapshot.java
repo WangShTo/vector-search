@@ -97,6 +97,17 @@ public final class HnswSnapshot {
     /** 读写缓冲区。64 KB 在吞吐和内存之间比较平衡。 */
     private static final int BUFFER_BYTES = 64 * 1024;
 
+    /**
+     * 头部计数的上界。目的是让损坏/恶意文件在<b>分配数组之前</b>被拒绝，
+     * 而不是让 {@code new float[负数]} 抛 NegativeArraySizeException ——
+     * 那会把「文件坏了」伪装成程序 bug，排查方向完全错。
+     */
+    private static final int MAX_DIMENSION = 1_000_000;
+    private static final int MAX_HEADER_COUNT = 1_000_000_000;
+    private static final int MAX_LEVEL = 1_024;
+    /** 单个段允许的元素数上限（数组下标是 int）。 */
+    private static final long MAX_SEGMENT_ELEMENTS = Integer.MAX_VALUE - 8L;
+
     /** 一个已写出/待读入的数据段。 */
     private record Segment(long offset, long length, long crc) {
     }
@@ -136,58 +147,118 @@ public final class HnswSnapshot {
     // =====================================================================
 
     /**
-     * 把索引写到文件。先写临时文件再原子改名，中途崩溃不会产生半个有效文件。
+     * 把索引写到文件。先写临时文件、强制刷盘，再原子改名，
+     * 中途崩溃不会产生半个有效文件。
+     *
+     * <p><b>为什么临时文件必须是唯一的</b>：固定的 {@code <name>.tmp} 在两个进程
+     * （或一个进程的两次并发落盘）同时写时，会互相截断对方的文件，最后 rename
+     * 出去的可能是一个两个写者拼起来的文件。{@link Files#createTempFile} 保证唯一。
      */
     public static void write(Path path, Data data) throws IOException {
-        Path parent = path.getParent();
+        validateForWrite(data);
+
+        Path target = path.toAbsolutePath().normalize();
+        Path parent = target.getParent();
         if (parent != null) {
             Files.createDirectories(parent);
         }
-        Path temp = path.resolveSibling(path.getFileName() + ".tmp");
+        Path temp = Files.createTempFile(parent, target.getFileName().toString(), ".tmp");
 
         Segment[] segments = new Segment[SEGMENT_COUNT];
 
-        try (FileChannel ch = FileChannel.open(temp,
-                StandardOpenOption.CREATE, StandardOpenOption.WRITE,
-                StandardOpenOption.TRUNCATE_EXISTING)) {
+        try {
+            try (FileChannel ch = FileChannel.open(temp,
+                    StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                    StandardOpenOption.TRUNCATE_EXISTING)) {
 
-            // 先把头和段表的空间留出来，数据段从 204 字节开始
-            long dataStart = HEADER_BYTES + (long) SEGMENT_COUNT * SEGMENT_ENTRY_BYTES;
-            ch.position(dataStart);
+                // 先把头和段表的空间留出来，数据段从 204 字节开始
+                long dataStart = HEADER_BYTES + (long) SEGMENT_COUNT * SEGMENT_ENTRY_BYTES;
+                ch.position(dataStart);
 
-            // 逐段写数据，同时算出每段的偏移、长度与 CRC
-            long offset = dataStart;
-            segments[SEG_VECTORS] = data.quantizedStore() != null
-                    ? writeBytes(ch, data.quantizedStore())
-                    : writeFloats(ch, data.vectorStore());
-            segments[SEG_EXTERNAL_IDS] = writeInts(ch, data.externalIdStore());
-            segments[SEG_LEVELS] = writeBytes(ch, data.levelStore());
-            segments[SEG_LAYER0_LINKS] = writeInts(ch, data.layer0Links());
-            segments[SEG_LAYER0_COUNT] = writeShorts(ch, data.layer0Count());
-            segments[SEG_UPPER_STORE] = writeInts(ch, data.upperStore());
-            segments[SEG_UPPER_OFFSET] = writeInts(ch, data.upperOffset());
+                // 逐段写数据，同时算出每段的偏移、长度与 CRC
+                segments[SEG_VECTORS] = data.quantizedStore() != null
+                        ? writeBytes(ch, data.quantizedStore())
+                        : writeFloats(ch, data.vectorStore());
+                segments[SEG_EXTERNAL_IDS] = writeInts(ch, data.externalIdStore());
+                segments[SEG_LEVELS] = writeBytes(ch, data.levelStore());
+                segments[SEG_LAYER0_LINKS] = writeInts(ch, data.layer0Links());
+                segments[SEG_LAYER0_COUNT] = writeShorts(ch, data.layer0Count());
+                segments[SEG_UPPER_STORE] = writeInts(ch, data.upperStore());
+                segments[SEG_UPPER_OFFSET] = writeInts(ch, data.upperOffset());
 
-            // 回填偏移：上面的 write 只返回长度与 CRC，偏移在这里统一算
-            long cursor = dataStart;
-            for (int i = 0; i < SEGMENT_COUNT; i++) {
-                Segment s = segments[i];
-                segments[i] = new Segment(cursor, s.length(), s.crc());
-                cursor += s.length();
+                // 回填偏移：上面的 write 只返回长度与 CRC，偏移在这里统一算
+                long cursor = dataStart;
+                for (int i = 0; i < SEGMENT_COUNT; i++) {
+                    Segment s = segments[i];
+                    segments[i] = new Segment(cursor, s.length(), s.crc());
+                    cursor += s.length();
+                }
+
+                // 写完数据再回填头部与段表（单次数据遍历，不用为了算 CRC 读两遍）
+                ch.position(0);
+                writeHeader(ch, data);
+                writeSegmentTable(ch, segments);
+
+                // force(true)：把文件内容与元数据都刷到磁盘再 rename。
+                // 只 rename 不 force 时，断电后可能出现「名字指向的新文件内容是空的」。
+                ch.force(true);
             }
-
-            // 写完数据再回填头部与段表（单次数据遍历，不用为了算 CRC 读两遍）
-            ch.position(0);
-            writeHeader(ch, data);
-            writeSegmentTable(ch, segments);
+        } catch (IOException | RuntimeException e) {
+            Files.deleteIfExists(temp);
+            throw e;
         }
 
         // 原子替换：要么是旧的完整文件，要么是新的完整文件，不存在中间态
         try {
-            Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING,
+            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING,
                     StandardCopyOption.ATOMIC_MOVE);
         } catch (java.nio.file.AtomicMoveNotSupportedException e) {
             // 少数文件系统不支持原子移动，退化成普通替换并记录
-            Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /** 写盘前校验头部计数，避免把非法值写出去、或让读取端拿到负数计数。 */
+    private static void validateForWrite(Data data) throws IOException {
+        if (data == null) {
+            throw new IOException("快照数据不能为 null");
+        }
+        if (data.dimension() <= 0 || data.dimension() > MAX_DIMENSION) {
+            throw new IOException("快照维度非法: " + data.dimension());
+        }
+        if (data.m() <= 0 || data.m() > MAX_HEADER_COUNT) {
+            throw new IOException("快照参数 m 非法: " + data.m());
+        }
+        if (data.efConstruction() < 0 || data.efConstruction() > MAX_HEADER_COUNT) {
+            throw new IOException("快照参数 efConstruction 非法: " + data.efConstruction());
+        }
+        if (!Double.isFinite(data.levelMultiplier()) || data.levelMultiplier() <= 0) {
+            throw new IOException("快照的 levelMultiplier 非法: " + data.levelMultiplier());
+        }
+        if (data.nodeCount() < 0 || data.nodeCount() > MAX_HEADER_COUNT) {
+            throw new IOException("快照节点数非法: " + data.nodeCount());
+        }
+        if (data.nodeCount() == 0) {
+            if (data.entryPoint() != -1) {
+                throw new IOException("空索引的入口点必须是 -1，实际是 " + data.entryPoint());
+            }
+        } else if (data.entryPoint() < 0 || data.entryPoint() >= data.nodeCount()) {
+            throw new IOException("快照入口点越界: " + data.entryPoint()
+                    + "（节点数 " + data.nodeCount() + "）");
+        }
+        if (data.maxLevel() < -1 || data.maxLevel() > MAX_LEVEL) {
+            throw new IOException("快照最大层数非法: " + data.maxLevel());
+        }
+        if (data.upperStoreSize() < 0 || data.upperStoreSize() > MAX_HEADER_COUNT) {
+            throw new IOException("快照上层存储大小非法: " + data.upperStoreSize());
+        }
+        if (data.quantizedStore() != null) {
+            if (!(data.quantScale() > 0) || !Float.isFinite(data.quantScale())) {
+                throw new IOException("SQ8 快照的量化刻度必须为有限正数，实际是 "
+                        + data.quantScale());
+            }
+        } else if (data.vectorStore() == null) {
+            throw new IOException("快照既没有 float 向量段，也没有 int8 向量段");
         }
     }
 
@@ -284,8 +355,32 @@ public final class HnswSnapshot {
             // v3 起多了量化刻度。v2 文件用的是固定 127（分量按 [-1,1] 理解），
             // 必须按老刻度解码，否则读回来的向量会整体缩放错
             float quantScale = version >= 3 ? header.getFloat() : ScalarQuantizer.LEGACY_SCALE;
-            if (storageMode == 1 && quantScale <= 0) {
-                throw new IOException("SQ8 快照的量化刻度无效: " + quantScale);
+            if (storageMode == 1 && (!Float.isFinite(quantScale) || quantScale <= 0)) {
+                throw new IOException("SQ8 快照的量化刻度无效: " + quantScale
+                        + "（必须是有限正数）");
+            }
+
+            // 所有会影响数组分配的计数都要在分配之前校验：
+            // 损坏的头里 dimension=-512 会变成 new float[-512] -> NegativeArraySizeException，
+            // 那看起来像代码 bug，其实是文件坏了。这里统一抛 IOException。
+            requireRange("dimension", dimension, 1, MAX_DIMENSION);
+            requireRange("m", m, 1, MAX_HEADER_COUNT);
+            requireRange("efConstruction", efConstruction, 0, MAX_HEADER_COUNT);
+            if (!Double.isFinite(levelMultiplier) || levelMultiplier <= 0) {
+                throw new IOException("快照的 levelMultiplier 非法: " + levelMultiplier);
+            }
+            requireRange("nodeCount", nodeCount, 0, MAX_HEADER_COUNT);
+            requireRange("upperStoreSize", upperStoreSize, 0, MAX_HEADER_COUNT);
+            if (maxLevel < -1 || maxLevel > MAX_LEVEL) {
+                throw new IOException("快照最大层数非法: " + maxLevel);
+            }
+            if (nodeCount == 0) {
+                if (entryPoint != -1) {
+                    throw new IOException("空索引的入口点必须是 -1，实际是 " + entryPoint);
+                }
+            } else if (entryPoint < 0 || entryPoint >= nodeCount) {
+                throw new IOException("快照入口点越界: " + entryPoint
+                        + "（节点数 " + nodeCount + "）");
             }
 
             if (segmentCount != SEGMENT_COUNT) {
@@ -476,7 +571,8 @@ public final class HnswSnapshot {
             buf.limit(Math.min(buf.capacity(), dst.length - read));
             int n = ch.read(buf);
             if (n < 0) {
-                throw new EOFException("读取第 " + SEG_LEVELS + " 段时文件提前结束");
+                throw new EOFException("读取数据段时文件提前结束（段 offset="
+                        + seg.offset() + "，长度=" + seg.length() + "）");
             }
             buf.flip();
             buf.get(dst, read, n);
@@ -495,6 +591,15 @@ public final class HnswSnapshot {
     /** 段表里的长度必须与元数据推导出的长度严格一致。 */
     private static long checkLength(Segment seg, long expectedCount, int elementBytes)
             throws IOException {
+        if (expectedCount < 0) {
+            throw new IOException("段元素数为负: " + expectedCount + "（头部计数已损坏）");
+        }
+        if (expectedCount > MAX_SEGMENT_ELEMENTS) {
+            throw new IOException("段元素数超出可分配范围: " + expectedCount);
+        }
+        if (expectedCount > Long.MAX_VALUE / elementBytes) {
+            throw new IOException("段字节数溢出: " + expectedCount + " × " + elementBytes);
+        }
         long expectedBytes = expectedCount * elementBytes;
         if (seg.length() != expectedBytes) {
             throw new IOException(String.format(
@@ -503,6 +608,13 @@ public final class HnswSnapshot {
                     seg.length(), expectedBytes));
         }
         return expectedCount;
+    }
+
+    private static void requireRange(String name, int value, int min, int max) throws IOException {
+        if (value < min || value > max) {
+            throw new IOException("快照头部的 " + name + " 非法: " + value
+                    + "（允许范围 " + min + " ~ " + max + "）");
+        }
     }
 
     private static void verifyCrc(Segment seg, CRC32 crc) throws IOException {

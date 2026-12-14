@@ -3,6 +3,8 @@ package com.vectorsearch.core;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.vectorsearch.core.quant.ScalarQuantizer;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -165,6 +167,94 @@ class DistanceMetricsTest {
         DistanceMetrics.normalizeInPlace(v);
         assertEquals(1f, DistanceMetrics.l2Squared(v, new float[128]), 1e-3f);
         assertTrue(DistanceMetrics.l2Squared(v, new float[128]) > 0f);
+    }
+
+    @Test
+    @DisplayName("SQ8 融合 float×byte 与解码后点积一致（非对齐长度 + 极端字节）")
+    void fusedFloatByteMatchesDecodedDot() {
+        int[] lengths = {1, 7, 15, 31, 63, 512, 513};
+        java.util.Random random = new java.util.Random(2024L);
+        int pad = 3;
+
+        for (int length : lengths) {
+            float scale = ScalarQuantizer.recommendedScale(length);
+            float invScale = 1f / scale;
+
+            float[] query = new float[length + 2 * pad];
+            byte[] codes = new byte[length + 2 * pad];
+            for (int i = 0; i < length; i++) {
+                query[pad + i] = random.nextFloat() * 2f - 1f;
+            }
+
+            for (int round = 0; round < 2; round++) {
+                for (int i = 0; i < length; i++) {
+                    // 第二轮专门塞满 -127 / 127：最容易暴露 byte 符号扩展错误
+                    codes[pad + i] = round == 0
+                            ? (byte) (random.nextInt(255) - 127)
+                            : (byte) (i % 2 == 0 ? 127 : -127);
+                }
+
+                float[] decoded = new float[length];
+                ScalarQuantizer.decode(codes, pad, decoded, 0, length, scale);
+                float expected = DistanceMetrics.dot(query, pad, decoded, 0, length);
+
+                float scalar = DistanceMetrics.dotFloatByteScalar(
+                        query, pad, codes, pad, length, invScale);
+                float simd = DistanceMetricsSimd.dotFloatByte(
+                        query, pad, codes, pad, length, invScale);
+
+                assertRelativelyClose(expected, scalar,
+                        "标量融合长度 " + length + " round " + round);
+                assertRelativelyClose(scalar, simd,
+                        "SIMD 融合长度 " + length + " round " + round);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("SQ8 融合 byte×byte 与双解码点积一致（非对齐长度 + 极端字节）")
+    void fusedByteByteMatchesDecodedDot() {
+        int[] lengths = {1, 7, 15, 31, 63, 512, 513};
+        java.util.Random random = new java.util.Random(2025L);
+        int pad = 3;
+
+        for (int length : lengths) {
+            float scale = ScalarQuantizer.recommendedScale(length);
+            float invScale = 1f / scale;
+            float invScaleSq = invScale * invScale;
+
+            byte[] left = new byte[length + 2 * pad];
+            byte[] right = new byte[length + 2 * pad];
+            for (int i = 0; i < length; i++) {
+                left[pad + i] = (byte) (random.nextInt(255) - 127);
+                right[pad + i] = (byte) (random.nextInt(255) - 127);
+            }
+
+            for (int round = 0; round < 2; round++) {
+                if (round == 1) {
+                    for (int i = 0; i < length; i++) {
+                        left[pad + i] = (byte) (i % 2 == 0 ? -127 : 127);
+                        right[pad + i] = (byte) (i % 3 == 0 ? 127 : -127);
+                    }
+                }
+
+                float[] decodedLeft = new float[length];
+                float[] decodedRight = new float[length];
+                ScalarQuantizer.decode(left, pad, decodedLeft, 0, length, scale);
+                ScalarQuantizer.decode(right, pad, decodedRight, 0, length, scale);
+                float expected = DistanceMetrics.dot(decodedLeft, decodedRight);
+
+                float scalar = DistanceMetrics.dotByteByteScalar(
+                        left, pad, right, pad, length, invScaleSq);
+                float simd = DistanceMetricsSimd.dotByteByte(
+                        left, pad, right, pad, length, invScaleSq);
+
+                assertRelativelyClose(expected, scalar,
+                        "标量 byte×byte 长度 " + length + " round " + round);
+                assertRelativelyClose(scalar, simd,
+                        "SIMD byte×byte 长度 " + length + " round " + round);
+            }
+        }
     }
 
     private float[] randomVector(int dimension, long seed) {

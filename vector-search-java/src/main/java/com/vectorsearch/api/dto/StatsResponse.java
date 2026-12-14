@@ -1,5 +1,7 @@
 package com.vectorsearch.api.dto;
 
+import java.util.Map;
+
 /**
  * 服务与索引状态。
  *
@@ -14,6 +16,8 @@ package com.vectorsearch.api.dto;
  * @param characterCount    文档总字符数
  * @param hnsw              HNSW 结构指标；暴力检索时为 null
  * @param modelServiceHealthy Python 模型服务是否可达
+ * @param embeddingCache    查询向量缓存统计（新增字段，老客户端忽略即可）
+ * @param metadataKeys      可过滤元数据 key 的覆盖统计（新增字段）
  */
 public record StatsResponse(
         String indexType,
@@ -27,8 +31,31 @@ public record StatsResponse(
         Boolean modelServiceHealthy,
         /** 逻辑删除的文档数。要真正回收这些空间必须重建索引。 */
         int tombstones,
-        MaintenanceStats maintenance
+        MaintenanceStats maintenance,
+        EmbeddingCacheStats embeddingCache,
+        Map<String, Integer> metadataKeys
 ) {
+
+    /** 兼容旧构造（缓存关闭、无元数据统计）。 */
+    public StatsResponse(String indexType, int indexedCount, int dimension, int storedDocuments,
+                         long characterCount, HnswStats hnsw, SparseStats sparse,
+                         Long restoredInMillis, Boolean modelServiceHealthy, int tombstones,
+                         MaintenanceStats maintenance) {
+        this(indexType, indexedCount, dimension, storedDocuments, characterCount, hnsw, sparse,
+                restoredInMillis, modelServiceHealthy, tombstones, maintenance,
+                new EmbeddingCacheStats(false, 0, 0.0, 0, 0), Map.of());
+    }
+
+    /**
+     * @param enabled 缓存是否启用
+     * @param size    当前缓存条目数
+     * @param hitRate 命中率（0~1）
+     * @param hits    命中次数
+     * @param misses  未命中次数
+     */
+    public record EmbeddingCacheStats(boolean enabled, long size, double hitRate,
+                                      long hits, long misses) {
+    }
 
     /**
      * 索引维护的状态。

@@ -165,12 +165,15 @@ public final class QuantizationBench {
         System.out.printf("recall@%d = %.4f%n", topK, recall);
 
         // 延迟（单线程，预热后取分位）
+        // 必须轮换查询：固定 queries[0] 跑 500 次会让 query 常驻 L1，
+        // P50/P95/P99 测到的是缓存命中率，而不是线上真实的 cache miss。
         long[] samples = new long[latencyRounds];
-        float[] query = dataset.queries()[0];
+        float[][] queries = dataset.queries();
         for (int i = 0; i < 200; i++) {
-            index.search(query, topK, efSearch);
+            index.search(queries[i % queries.length], topK, efSearch);
         }
         for (int i = 0; i < latencyRounds; i++) {
+            float[] query = queries[i % queries.length];
             long start = System.nanoTime();
             index.search(query, topK, efSearch);
             samples[i] = System.nanoTime() - start;

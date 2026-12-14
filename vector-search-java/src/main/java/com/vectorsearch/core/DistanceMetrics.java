@@ -81,15 +81,48 @@ public final class DistanceMetrics {
      *
      * <p>扁平存储下新向量是直接写进大数组的，需要就地归一化那一段，
      * 而不是先复制成独立数组再归一化 —— 后者会让扁平化失去意义。
+     *
+     * <p><b>极端值防护</b>：{@code x*x} 在 {@code |x| > ~1.8e19} 时就已经溢出
+     * float，平方和变成 Infinity，{@code 1/Infinity = 0}，整条向量被静默清零。
+     * 所以先看最大绝对值，超过安全阈值时先按 maxAbs 缩放到 [-1,1] 再算范数 ——
+     * 归一化结果与直接算完全一致，只是中间量不会溢出。
      */
     public static void normalizeInPlace(float[] v, int offset, int length) {
+        if (length <= 0) {
+            return;
+        }
+        float maxAbs = 0f;
+        for (int i = 0; i < length; i++) {
+            float x = v[offset + i];
+            // 非有限值无法归一化，交给调用方（索引 validate）拒绝；
+            // 这里保持原样，避免把 NaN 扩散成整条向量的 NaN
+            if (!Float.isFinite(x)) {
+                return;
+            }
+            maxAbs = Math.max(maxAbs, Math.abs(x));
+        }
+        if (maxAbs == 0f) {
+            return;
+        }
+
+        // 平方和不超过 Float.MAX_VALUE 的安全上界：sqrt(MAX / n)
+        double safeMax = Math.sqrt(Float.MAX_VALUE / (double) length);
+        float scale = 1f;
+        if (maxAbs > safeMax) {
+            scale = 1f / maxAbs;
+            for (int i = 0; i < length; i++) {
+                v[offset + i] *= scale;
+            }
+            maxAbs = 1f;
+        }
+
         float sumOfSquares = 0f;
         for (int i = 0; i < length; i++) {
             float x = v[offset + i];
             sumOfSquares += x * x;
         }
         float norm = (float) Math.sqrt(sumOfSquares);
-        if (norm == 0f) {
+        if (norm == 0f || !Float.isFinite(norm)) {
             return;
         }
         float inv = 1f / norm;
@@ -103,6 +136,39 @@ public final class DistanceMetrics {
         float[] copy = v.clone();
         normalizeInPlace(copy);
         return copy;
+    }
+
+    /**
+     * SQ8 融合内积的标量参考实现：{@code Σ a[i] * (b[i] / scale)}。
+     *
+     * <p>实现上把除法挪到循环外（{@code Σ a[i]*b[i] * invScale}），与 SIMD
+     * 版本采用完全相同的数学顺序，方便做逐位对照的测试与 JMH 基线。
+     *
+     * @param invScale 量化刻度的倒数（{@code 1 / scale}）
+     */
+    public static float dotFloatByteScalar(float[] a, int aOffset,
+                                           byte[] b, int bOffset,
+                                           int length, float invScale) {
+        float sum = 0f;
+        for (int i = 0; i < length; i++) {
+            sum += a[aOffset + i] * b[bOffset + i];
+        }
+        return sum * invScale;
+    }
+
+    /**
+     * SQ8 对 SQ8 融合内积的标量参考实现。
+     *
+     * @param invScaleSq 量化刻度倒数的平方（{@code (1/scale)^2}）
+     */
+    public static float dotByteByteScalar(byte[] a, int aOffset,
+                                          byte[] b, int bOffset,
+                                          int length, float invScaleSq) {
+        float sum = 0f;
+        for (int i = 0; i < length; i++) {
+            sum += a[aOffset + i] * (float) b[bOffset + i];
+        }
+        return sum * invScaleSq;
     }
 
     /**

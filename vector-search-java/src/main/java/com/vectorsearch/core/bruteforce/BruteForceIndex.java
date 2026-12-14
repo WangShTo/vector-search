@@ -38,7 +38,12 @@ public class BruteForceIndex implements VectorIndex {
 
     private float[][] vectors = new float[INITIAL_CAPACITY][];
     private int[] ids = new int[INITIAL_CAPACITY];
-    private int size = 0;
+    /**
+     * 用 {@code volatile} 而不是读锁：{@link #size()} 只读这一个 int，
+     * 读锁的加锁/解锁开销比读本身还大。写路径本来就在写锁里，可见性由
+     * volatile 保证；搜索路径仍持读锁，拿到的是一致的数组视图。
+     */
+    private volatile int size = 0;
 
     public BruteForceIndex(int dimension) {
         if (dimension <= 0) {
@@ -52,8 +57,17 @@ public class BruteForceIndex implements VectorIndex {
         validate(vector);
         lock.writeLock().lock();
         try {
+            // 同一个 id 重复写入 = 替换，而不是追加：
+            // 追加会让检索结果里出现两条相同 id，RRF 融合时又被当成两个候选。
+            float[] normalized = DistanceMetrics.normalizedCopy(vector);
+            for (int i = 0; i < size; i++) {
+                if (ids[i] == id) {
+                    vectors[i] = normalized;
+                    return;
+                }
+            }
             ensureCapacity(size + 1);
-            vectors[size] = DistanceMetrics.normalizedCopy(vector);
+            vectors[size] = normalized;
             ids[size] = id;
             size++;
         } finally {
@@ -152,6 +166,13 @@ public class BruteForceIndex implements VectorIndex {
         if (vector.length != dimension) {
             throw new IllegalArgumentException(
                     "向量维度不匹配: 期望 " + dimension + "，实际 " + vector.length);
+        }
+        // NaN/Infinity 不会让距离计算报错，只会让排序静默失效
+        //（NaN 与任何数比较都是 false，那条向量会随机地排在最前或最后）
+        for (float value : vector) {
+            if (!Float.isFinite(value)) {
+                throw new IllegalArgumentException("向量包含非有限值（NaN/Infinity）");
+            }
         }
     }
 }

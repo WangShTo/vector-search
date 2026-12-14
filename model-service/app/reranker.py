@@ -25,10 +25,15 @@ reranker 模型（几百 MB 到 1GB）在服务启动时加载会让启动多等
 from __future__ import annotations
 
 import logging
+import math
 import threading
 from typing import Sequence
 
 logger = logging.getLogger(__name__)
+
+# 单次 forward 的文档数。cross-encoder 是逐条前向，32 条一组在
+# CPU 上既能摊薄 Python 开销，又不会让单次显存峰值过高。
+_PREDICT_BATCH_SIZE = 32
 
 
 class LazyReranker:
@@ -58,7 +63,11 @@ class LazyReranker:
             if self._model is None:
                 from sentence_transformers import CrossEncoder
 
-                logger.info("首次 rerank 调用，加载模型: %s (device=%s)", self._model_name, self._device)
+                logger.info(
+                    "首次 rerank 调用，加载模型: %s (device=%s)",
+                    self._model_name,
+                    self._device,
+                )
                 self._model = CrossEncoder(self._model_name, device=self._device)
                 logger.info("reranker 加载完成")
         return self._model
@@ -69,16 +78,34 @@ class LazyReranker:
         documents: Sequence[str],
         top_n: int,
     ) -> list[dict[str, float | int]]:
-        """同步精排。由调用方放到线程池执行。"""
+        """同步精排。由调用方放到线程池执行。
+
+        空候选直接返回 ``[]``：不加载模型、不调 predict。
+        否则「上传了文档但还没选候选」的请求会无端触发一次几百 MB 的模型加载。
+        """
+        if not documents:
+            return []
+
         model = self._ensure_loaded()
         pairs = [(query, document) for document in documents]
-        scores = model.predict(pairs)
-
-        ranked = sorted(
-            ((index, float(score)) for index, score in enumerate(scores)),
-            key=lambda item: item[1],
-            reverse=True,
+        scores = model.predict(
+            pairs,
+            show_progress_bar=False,
+            batch_size=_PREDICT_BATCH_SIZE,
         )
+
+        ranked: list[tuple[int, float]] = []
+        for index, score in enumerate(scores):
+            value = float(score)
+            if not math.isfinite(value):
+                # NaN/Inf 不能进 JSON：json.dumps 默认会写出非法的 NaN 字面量，
+                # Java Jackson 解析时会直接报错。宁可在这里显式失败。
+                raise ValueError(
+                    f"reranker 第 {index} 条候选返回了非有限分数: {value}"
+                )
+            ranked.append((index, value))
+
+        ranked.sort(key=lambda item: item[1], reverse=True)
         if top_n > 0:
             ranked = ranked[:top_n]
 

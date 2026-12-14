@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -56,6 +57,12 @@ public class IndexMaintenanceService {
     private final DocumentStore documentStore;
     private final VectorSearchProperties properties;
     private final Executor executor;
+    /**
+     * 压实成功后是否落盘。生产路径为 true（内存里的新图必须持久化，
+     * 否则重启会回到带墓碑的旧快照）；单元测试构造器默认 false，
+     * 避免测试往工作目录的 data/index 写文件。
+     */
+    private final boolean persistAfterCompact;
 
     /** 单飞标记：同时只允许一次自动压实排队，避免批量删除放大成 N 次重建。 */
     private final AtomicBoolean compacting = new AtomicBoolean();
@@ -75,20 +82,30 @@ public class IndexMaintenanceService {
                                    SparseIndexManager sparseIndexManager,
                                    DocumentStore documentStore,
                                    VectorSearchProperties properties) {
-        this(vectorIndexManager, sparseIndexManager, documentStore, properties, null);
+        this(vectorIndexManager, sparseIndexManager, documentStore, properties, null, true);
     }
 
-    /** 测试用：传一个同步执行的 executor，自动压实就不用等线程了。 */
+    /** 测试用：传一个同步执行的 executor，自动压实就不用等线程了（默认不落盘）。 */
     IndexMaintenanceService(VectorIndexManager vectorIndexManager,
                             SparseIndexManager sparseIndexManager,
                             DocumentStore documentStore,
                             VectorSearchProperties properties,
                             Executor executor) {
+        this(vectorIndexManager, sparseIndexManager, documentStore, properties, executor, false);
+    }
+
+    IndexMaintenanceService(VectorIndexManager vectorIndexManager,
+                            SparseIndexManager sparseIndexManager,
+                            DocumentStore documentStore,
+                            VectorSearchProperties properties,
+                            Executor executor,
+                            boolean persistAfterCompact) {
         this.vectorIndexManager = vectorIndexManager;
         this.sparseIndexManager = sparseIndexManager;
         this.documentStore = documentStore;
         this.properties = properties;
         this.executor = executor != null ? executor : worker;
+        this.persistAfterCompact = persistAfterCompact;
     }
 
     @PreDestroy
@@ -153,18 +170,43 @@ public class IndexMaintenanceService {
                 tombstones, population,
                 String.format("%.1f", ratio * 100),
                 String.format("%.0f", config.autoCompactRatio() * 100));
-        executor.execute(() -> {
-            try {
-                compact();
-                autoCompactions.incrementAndGet();
-            } catch (RuntimeException e) {
-                // 不能把异常吞掉：压失败意味着图里还有死节点，
-                // 下一次删除会再试 —— 但日志里必须留下证据
-                log.warn("自动压实失败，墓碑仍在索引里，下次删除会重试", e);
-            } finally {
-                compacting.set(false);
-            }
-        });
+        try {
+            executor.execute(() -> {
+                boolean succeeded = false;
+                try {
+                    compact();
+                    autoCompactions.incrementAndGet();
+                    succeeded = true;
+                } catch (RuntimeException e) {
+                    // 不能把异常吞掉：压失败意味着图里还有死节点，
+                    // 下一次删除会再试 —— 但日志里必须留下证据
+                    log.warn("自动压实失败，墓碑仍在索引里，下次删除会重试", e);
+                } finally {
+                    compacting.set(false);
+                    // 只有压实成功才重查。失败时重查会立刻满足条件并再次排队，
+                    // 在同步 executor（测试/单线程）下就是无限递归。
+                    if (succeeded) {
+                        // 压实期间又来了新的删除：本轮只清掉了开始时的墓碑，
+                        // 这些新墓碑不会自己消失。重新看一次阈值，够高就再排一轮。
+                        try {
+                            if (documentStore.deletedCount() > 0
+                                    && tombstoneRatio() >= config.autoCompactRatio()) {
+                                log.info("压实期间又有新墓碑达到阈值，排队下一轮压实");
+                                maybeAutoCompact();
+                            }
+                        } catch (RuntimeException e) {
+                            log.warn("压实后重新检查墓碑阈值失败", e);
+                        }
+                    }
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            // 执行器已关闭（应用停止中）或队列满：必须把单飞标记复位，
+            // 否则下一次删除永远触发不了自动压实 —— 这是静默失效。
+            compacting.set(false);
+            log.warn("自动压实任务被拒绝（执行器已关闭或队列已满），墓碑仍在索引里", e);
+            return false;
+        }
         return true;
     }
 
@@ -212,6 +254,18 @@ public class IndexMaintenanceService {
         //    只清这一批 —— 压实期间新来的删除继续当墓碑，下次压实再处理，
         //    它们在检索时本来就被过滤掉，不会泄漏。
         int purged = documentStore.purgeDeleted(tombstoned);
+
+        // 压实成功后落盘：内存里已经是干净的新图，但磁盘上还是带墓碑的旧快照。
+        // 不落盘的话下一次重启会把旧图读回来，这次压实等于白做。
+        // 落盘失败不影响已经完成的压实（数据在内存里是对的），只记警告。
+        if (persistAfterCompact) {
+            try {
+                vectorIndexManager.snapshot();
+            } catch (RuntimeException e) {
+                log.warn("压实后落盘失败（新索引仍在内存中，重启会回到旧快照）: {}",
+                        e.getMessage());
+            }
+        }
 
         int termsAfter = sparseIndexManager.termCount();
         double averageLengthAfter = sparseIndexManager.averageDocumentLength();

@@ -101,6 +101,9 @@ public class HnswIndex implements VectorIndex {
      */
     private float quantScale;
 
+    /** {@code 1 / quantScale}：融合内核只在最后乘一次，循环里不做除法。 */
+    private float invQuantScale;
+
     /** 向量存储精度。{@link Quantization#NONE} 时全部走 f32 路径，行为与量化前完全一致。 */
     private final Quantization quantization;
 
@@ -112,10 +115,6 @@ public class HnswIndex implements VectorIndex {
      */
     private float[] buildBuffer;
 
-    /** 解码用的线程本地缓冲。检索路径是热路径，不能每次 malloc。 */
-    private final ThreadLocal<float[]> decodeScratchA = new ThreadLocal<>();
-    private final ThreadLocal<float[]> decodeScratchB = new ThreadLocal<>();
-
     private int[] externalIdStore;
     private byte[] levelStore;
     private int[] layer0Links;
@@ -124,12 +123,22 @@ public class HnswIndex implements VectorIndex {
     private int[] upperOffset;
     private int upperStoreSize;
 
-    private int capacity;
-    private int nodeCount;
+    /**
+     * 业务 id → 内部节点号。重复写入同一 id 时用来原地替换，而不是追加一条新节点。
+     * 追加会让检索结果里出现同一个 id 的两条记录，RRF 融合时还会被当成两个候选。
+     */
+    private final java.util.Map<Integer, Integer> idToNode = new java.util.HashMap<>();
+
+    /**
+     * 这几个计数会被 {@link #size()} / {@link #capacity()} / {@link #maxLevel()}
+     * 无锁读取，必须 volatile 保证可见性。写路径仍在写锁内。
+     */
+    private volatile int capacity;
+    private volatile int nodeCount;
 
     // ---------- 图入口 ----------
-    private int entryPoint = -1;
-    private int maxLevel = -1;
+    private volatile int entryPoint = -1;
+    private volatile int maxLevel = -1;
 
     /**
      * 每个线程自己的访问标记 —— <b>读路径上唯一的可写状态</b>。
@@ -149,10 +158,194 @@ public class HnswIndex implements VectorIndex {
     private final ThreadLocal<VisitedScratch> visitedScratch =
             ThreadLocal.withInitial(VisitedScratch::new);
 
+    /**
+     * 可复用的原始类型二叉堆：{@code int[]} + {@code float[]}，不装箱、不建对象。
+     *
+     * <p>HNSW 的每层搜索要维护三个堆（待扩展候选、前沿、过滤结果）。
+     * 用 {@code PriorityQueue<SearchResult>} 时每次 push 都会建一个 record，
+     * 一个 20 万点、ef=100 的查询会产生几万个短命对象，GC 压力直接进 P99。
+     *
+     * <p>堆序：max 模式根是「最好」（分数高优先，同分 id 小优先）；
+     * min 模式根是「最差」（分数低优先，同分 id 大优先）。这与
+     * {@link SearchResult#compareTo} 的排序完全一致，保证最终 top-k 稳定。
+     */
+    static final class IntFloatHeap {
+        private int[] ids;
+        private float[] scores;
+        private int size;
+        private final boolean maxHeap;
+
+        IntFloatHeap(boolean maxHeap, int initialCapacity) {
+            this.maxHeap = maxHeap;
+            int capacity = Math.max(4, initialCapacity);
+            this.ids = new int[capacity];
+            this.scores = new float[capacity];
+        }
+
+        int size() {
+            return size;
+        }
+
+        boolean isEmpty() {
+            return size == 0;
+        }
+
+        boolean isMaxHeap() {
+            return maxHeap;
+        }
+
+        int peekId() {
+            return ids[0];
+        }
+
+        float peekScore() {
+            return scores[0];
+        }
+
+        void clear() {
+            size = 0;
+        }
+
+        void push(int id, float score) {
+            if (size == ids.length) {
+                grow();
+            }
+            int i = size++;
+            ids[i] = id;
+            scores[i] = score;
+            siftUp(i);
+        }
+
+        /** 弹出根节点（max 堆是最好，min 堆是最差），返回 id。 */
+        int popId() {
+            int top = ids[0];
+            removeRoot();
+            return top;
+        }
+
+        /** 弹出根节点并返回分数。 */
+        float popScore() {
+            float top = scores[0];
+            removeRoot();
+            return top;
+        }
+
+        /** 弹出根节点，把 id/分数写进调用方的输出数组。 */
+        void popInto(int[] outIds, float[] outScores, int index) {
+            outIds[index] = ids[0];
+            outScores[index] = scores[0];
+            removeRoot();
+        }
+
+        /** 替换根节点（调用方保证新元素比根更"好"），并重新下滤。 */
+        void replaceTop(int id, float score) {
+            ids[0] = id;
+            scores[0] = score;
+            siftDown(0);
+        }
+
+        /**
+         * 新元素是否优于当前根（分数更高，或同分 id 更小）。
+         * 用于「堆已满，判定要不要替换」。空堆返回 true。
+         */
+        boolean betterThanTop(int id, float score) {
+            if (size == 0) {
+                return true;
+            }
+            if (score != scores[0]) {
+                return score > scores[0];
+            }
+            return id < ids[0];
+        }
+
+        private boolean better(float scoreA, int idA, float scoreB, int idB) {
+            if (scoreA != scoreB) {
+                return maxHeap ? scoreA > scoreB : scoreA < scoreB;
+            }
+            return maxHeap ? idA < idB : idA > idB;
+        }
+
+        private void siftUp(int index) {
+            while (index > 0) {
+                int parent = (index - 1) >>> 1;
+                if (!better(scores[index], ids[index], scores[parent], ids[parent])) {
+                    break;
+                }
+                swap(index, parent);
+                index = parent;
+            }
+        }
+
+        private void siftDown(int index) {
+            int half = size >>> 1;
+            while (index < half) {
+                int left = (index << 1) + 1;
+                int right = left + 1;
+                int best = left;
+                if (right < size
+                        && better(scores[right], ids[right], scores[left], ids[left])) {
+                    best = right;
+                }
+                if (!better(scores[best], ids[best], scores[index], ids[index])) {
+                    break;
+                }
+                swap(index, best);
+                index = best;
+            }
+        }
+
+        private void removeRoot() {
+            if (size == 0) {
+                throw new IllegalStateException("堆为空");
+            }
+            int last = --size;
+            if (last > 0) {
+                ids[0] = ids[last];
+                scores[0] = scores[last];
+                siftDown(0);
+            }
+        }
+
+        private void swap(int i, int j) {
+            int id = ids[i];
+            ids[i] = ids[j];
+            ids[j] = id;
+            float score = scores[i];
+            scores[i] = scores[j];
+            scores[j] = score;
+        }
+
+        private void grow() {
+            int newCapacity = ids.length * 2;
+            ids = Arrays.copyOf(ids, newCapacity);
+            scores = Arrays.copyOf(scores, newCapacity);
+        }
+    }
+
     /** 线程本地的搜索暂存区。容量按索引容量对齐，索引扩容后由搜索路径重建。 */
     private static final class VisitedScratch {
         int[] visited = new int[0];
         int token;
+        /** 待扩展候选：max 堆，根是当前最近的点。 */
+        final IntFloatHeap candidates = new IntFloatHeap(true, 64);
+        /** 前沿：min 堆，根是已评估节点里最差的（用于停止判据）。 */
+        final IntFloatHeap frontier = new IntFloatHeap(false, 64);
+        /** 过滤模式下的匹配结果：min 堆，根是最差的匹配。 */
+        final IntFloatHeap filteredResult = new IntFloatHeap(false, 64);
+        /** 低选择性过滤时的精确线性扫描 top-k：min 堆。 */
+        final IntFloatHeap exactTop = new IntFloatHeap(false, 64);
+        /** 层结果降序输出缓冲；跨查询复用，不参与结果对象分配。 */
+        int[] outputIds = new int[0];
+        float[] outputScores = new float[0];
+
+        void ensureOutput(int required) {
+            if (outputIds.length >= required) {
+                return;
+            }
+            int capacity = Math.max(required, Math.max(64, outputIds.length * 2));
+            outputIds = new int[capacity];
+            outputScores = new float[capacity];
+        }
     }
 
     public HnswIndex(int dimension, HnswParams params) {
@@ -172,6 +365,18 @@ public class HnswIndex implements VectorIndex {
      *                     代价与收益见 {@link ScalarQuantizer} 的类注释
      */
     public HnswIndex(int dimension, HnswParams params, long seed, Quantization quantization) {
+        this(dimension, params, seed, quantization, INITIAL_CAPACITY);
+    }
+
+    /**
+     * 指定初始容量的私有构造器。
+     *
+     * <p>从快照恢复时用得到：不知道节点数就先分配 {@link #INITIAL_CAPACITY}、
+     * 再按实际节点数重新分配，等于把向量存储分配两次（10 万点 × 512 维是 200 MB）。
+     * 恢复路径先读出 header 里的 nodeCount，再按它一次分配到位。
+     */
+    private HnswIndex(int dimension, HnswParams params, long seed,
+                      Quantization quantization, int initialCapacity) {
         if (dimension <= 0) {
             throw new IllegalArgumentException("dimension 必须为正数: " + dimension);
         }
@@ -183,9 +388,10 @@ public class HnswIndex implements VectorIndex {
         this.params = params;
         this.quantization = quantization == null ? Quantization.NONE : quantization;
         this.quantScale = ScalarQuantizer.recommendedScale(dimension);
+        this.invQuantScale = 1f / quantScale;
         this.random = new Random(seed);
-        this.capacity = INITIAL_CAPACITY;
-        allocate(capacity);
+        this.capacity = Math.max(initialCapacity, 1);
+        allocate(this.capacity);
     }
 
     // =====================================================================
@@ -307,9 +513,11 @@ public class HnswIndex implements VectorIndex {
         // 用 SIMD：距离计算是建图与查询的绝对热点。
         // 512 维下实测 61.3ns vs 标量 326.6ns（见 bench/REPORT.md）。
         if (quantization == Quantization.SQ8) {
-            float[] scratch = decodeScratch(decodeScratchA);
-            ScalarQuantizer.decode(quantizedStore, nodeId * dimension, scratch, 0, dimension, quantScale);
-            return DistanceMetricsSimd.dot(query, queryOffset, scratch, 0, dimension);
+            // 融合内核：直接在 byte 存储上做 B2F + fma，不再解码到临时 float[]，
+            // 也不在循环里做除法（invQuantScale 只在最后乘一次）。
+            return DistanceMetricsSimd.dotFloatByte(
+                    query, queryOffset, quantizedStore, nodeId * dimension,
+                    dimension, invQuantScale);
         }
         return DistanceMetricsSimd.dot(
                 query, queryOffset, vectorStore, nodeId * dimension, dimension);
@@ -318,24 +526,14 @@ public class HnswIndex implements VectorIndex {
     /** 两个节点之间比。 */
     private float similarityNodes(int nodeA, int nodeB) {
         if (quantization == Quantization.SQ8) {
-            float[] a = decodeScratch(decodeScratchA);
-            float[] b = decodeScratch(decodeScratchB);
-            ScalarQuantizer.decode(quantizedStore, nodeA * dimension, a, 0, dimension, quantScale);
-            ScalarQuantizer.decode(quantizedStore, nodeB * dimension, b, 0, dimension, quantScale);
-            return DistanceMetricsSimd.dot(a, 0, b, 0, dimension);
+            // int8 × int8 直接算：127×127×512 = 8.26M，float 整数累加无溢出。
+            return DistanceMetricsSimd.dotByteByte(
+                    quantizedStore, nodeA * dimension,
+                    quantizedStore, nodeB * dimension,
+                    dimension, invQuantScale * invQuantScale);
         }
         return DistanceMetricsSimd.dot(
                 vectorStore, nodeA * dimension, vectorStore, nodeB * dimension, dimension);
-    }
-
-    /** 取（必要时分配）线程本地的解码缓冲。 */
-    private float[] decodeScratch(ThreadLocal<float[]> holder) {
-        float[] scratch = holder.get();
-        if (scratch == null || scratch.length != dimension) {
-            scratch = new float[dimension];
-            holder.set(scratch);
-        }
-        return scratch;
     }
 
     /**
@@ -380,6 +578,17 @@ public class HnswIndex implements VectorIndex {
     }
 
     private void insertLocked(int externalId, float[] vector) {
+        // 重复 id = 重新索引：原地更新向量，不新增节点。
+        // 图的边暂时保持原样（改向量后局部结构可能不再最优），但至少
+        // 不会出现「同一个 id 两条命中」这种会污染 RRF 和最终结果的重复项。
+        Integer existing = idToNode.get(externalId);
+        if (existing != null) {
+            System.arraycopy(vector, 0, buildBuffer, 0, dimension);
+            DistanceMetrics.normalizeInPlace(buildBuffer, 0, dimension);
+            storeVector(existing, buildBuffer);
+            return;
+        }
+
         ensureCapacity(nodeCount + 1);
 
         int nodeId = nodeCount;
@@ -406,6 +615,7 @@ public class HnswIndex implements VectorIndex {
         }
 
         nodeCount++;
+        idToNode.put(externalId, nodeId);
 
         // 第一个节点：直接成为入口，没有图可走
         if (entryPoint == -1) {
@@ -429,12 +639,18 @@ public class HnswIndex implements VectorIndex {
         }
 
         // ---- 阶段 2：从 min(level, maxLevel) 层逐层下降，边搜边连 ----
+        VisitedScratch scratch = scratchForCapacity();
         for (int l = Math.min(level, maxLevel); l >= 0; l--) {
-            List<SearchResult> candidates =
-                    searchLayer(query, queryOffset, current, params.efConstruction(), l);
-            int maxLinks = params.maxLinks(l);
+            IntFloatHeap found = searchLayer(
+                    query, queryOffset, current, params.efConstruction(), l,
+                    null, params.efConstruction(), scratch);
+            int foundCount = found.size();
+            scratch.ensureOutput(foundCount);
+            drainDescending(found, scratch.outputIds, scratch.outputScores);
 
-            int[] neighbors = selectNeighborsHeuristic(query, queryOffset, candidates, maxLinks);
+            int maxLinks = params.maxLinks(l);
+            int[] neighbors = selectNeighborsHeuristic(
+                    scratch.outputIds, scratch.outputScores, foundCount, maxLinks);
             setNeighbors(nodeId, l, neighbors);
 
             // 建立反向边。反向边可能因超出上限被剪枝，这是 HNSW 的正常行为
@@ -442,9 +658,9 @@ public class HnswIndex implements VectorIndex {
                 addLink(neighbor, l, nodeId);
             }
 
-            if (!candidates.isEmpty()) {
-                current = candidates.get(0).id();
-                currentSim = similarity(query, queryOffset, current);
+            if (foundCount > 0) {
+                current = scratch.outputIds[0];
+                currentSim = scratch.outputScores[0];
             }
         }
 
@@ -495,16 +711,19 @@ public class HnswIndex implements VectorIndex {
             return;
         }
 
-        List<SearchResult> candidates = new ArrayList<>(count + 1);
+        int[] candidateIds = new int[count + 1];
+        float[] candidateScores = new float[count + 1];
         for (int i = 0; i < count; i++) {
             int existing = neighborAt(node, layer, i);
-            candidates.add(new SearchResult(existing, similarityNodes(node, existing)));
+            candidateIds[i] = existing;
+            candidateScores[i] = similarityNodes(node, existing);
         }
-        candidates.add(new SearchResult(target, similarityNodes(node, target)));
+        candidateIds[count] = target;
+        candidateScores[count] = similarityNodes(node, target);
 
-        // 剪枝的"查询点"就是这个节点自己
+        // 剪枝的"查询点"就是这个节点自己（启发式只用到候选之间的相似度）
         int[] pruned = selectNeighborsHeuristic(
-                vectorStore, node * dimension, candidates, maxLinks);
+                candidateIds, candidateScores, count + 1, maxLinks);
         setNeighbors(node, layer, pruned);
     }
 
@@ -546,15 +765,25 @@ public class HnswIndex implements VectorIndex {
                 currentSim = similarity(normalized, 0, current);
             }
 
-            // 第 0 层：用 efSearch 的候选池做真正的收敛
+            // 第 0 层：用 efSearch 的候选池做真正的收敛。
+            // 把 topK 也传下去：带过滤时「凑够 k 条匹配」才是终止条件之一，
+            // 只看 ef 会让高选择性下的遍历提前停住。
             int ef = Math.max(efSearch, k);
-            List<SearchResult> candidates = searchLayer(normalized, 0, current, ef, 0, filter);
+            VisitedScratch scratch = scratchForCapacity();
+            IntFloatHeap found = searchLayer(
+                    normalized, 0, current, ef, 0, filter, k, scratch);
 
-            int take = Math.min(k, candidates.size());
+            int foundCount = found.size();
+            int take = Math.min(k, foundCount);
+            scratch.ensureOutput(foundCount);
+            drainDescending(found, scratch.outputIds, scratch.outputScores);
+
+            // 整个遍历没有建过 SearchResult；只有最终要返回的 take 条才分配对象
             List<SearchResult> result = new ArrayList<>(take);
             for (int i = 0; i < take; i++) {
-                SearchResult hit = candidates.get(i);
-                result.add(new SearchResult(externalIdStore[hit.id()], hit.score()));
+                result.add(new SearchResult(
+                        externalIdStore[scratch.outputIds[i]],
+                        scratch.outputScores[i]));
             }
             return result;
         } finally {
@@ -576,27 +805,17 @@ public class HnswIndex implements VectorIndex {
      *
      * @param entry 起始节点（必须是第 layer 层存在的节点）
      */
-    private List<SearchResult> searchLayer(float[] query, int queryOffset,
-                                           int entry, int ef, int layer) {
-        return searchLayer(query, queryOffset, entry, ef, layer, null);
-    }
-
-    private List<SearchResult> searchLayer(float[] query, int queryOffset,
-                                           int entry, int ef, int layer, IntPredicate filter) {
-        // 线程本地的访问标记：容量跟着索引容量走，索引扩容后重建一次。
-        // 把数组引用存进局部变量，避免循环里反复走 ThreadLocal。
-        VisitedScratch scratch = visitedScratch.get();
-        if (scratch.visited.length < capacity) {
-            scratch.visited = new int[capacity];
-            scratch.token = 0;
-        }
+    private IntFloatHeap searchLayer(float[] query, int queryOffset,
+                                     int entry, int ef, int layer,
+                                     IntPredicate filter, int desiredMatches,
+                                     VisitedScratch scratch) {
         int token = nextVisitToken(scratch);
         int[] visited = scratch.visited;
 
-        PriorityQueue<SearchResult> candidates =
-                new PriorityQueue<>(Comparator.comparingDouble(SearchResult::score).reversed());
-        PriorityQueue<SearchResult> result =
-                new PriorityQueue<>(Comparator.comparingDouble(SearchResult::score));
+        IntFloatHeap candidates = scratch.candidates;
+        IntFloatHeap frontier = scratch.frontier;
+        candidates.clear();
+        frontier.clear();
 
         // 停止判据用的「前沿堆」：保存已评估节点里最好的 ef 个，堆顶是其中<b>最差</b>的。
         //
@@ -606,69 +825,172 @@ public class HnswIndex implements VectorIndex {
         // 把 efSearch 从 50 加到 1000，recall 一直卡在 0.713 不动，就是这个原因。
         // 停止线必须衡量「我探索到多远」，而不是「我收集到几条」。
         boolean filtering = filter != null;
-        PriorityQueue<SearchResult> frontier = filtering
-                ? new PriorityQueue<>(Comparator.comparingDouble(SearchResult::score))
-                : result;
-
-        SearchResult start = new SearchResult(entry, similarity(query, queryOffset, entry));
-        visited[entry] = token;
-        // 入口点永远参与扩展（哪怕它不匹配），否则高选择性过滤下可能一步都走不出去
-        candidates.offer(start);
-        if (!filtering) {
-            result.offer(start);
-        } else {
-            frontier.offer(start);
-            if (accepts(filter, entry)) {
-                result.offer(start);
-            }
+        IntFloatHeap result = filtering ? scratch.filteredResult : frontier;
+        if (filtering) {
+            result.clear();
         }
 
-        while (!candidates.isEmpty()) {
-            SearchResult nearest = candidates.poll();
-            SearchResult bound = frontier.peek();
+        float startScore = similarity(query, queryOffset, entry);
+        visited[entry] = token;
+        // 入口点永远参与扩展（哪怕它不匹配），否则高选择性过滤下可能一步都走不出去
+        candidates.push(entry, startScore);
+        frontier.push(entry, startScore);
+        if (filtering && accepts(filter, entry)) {
+            result.push(entry, startScore);
+        }
 
-            if (bound != null && nearest.score() < bound.score()) {
+        // 带过滤时的扩展预算：每个节点最多被访问一次，理论上自然会终止，
+        // 但「匹配节点即使不进前沿堆也继续扩展」会多走一些节点 ——
+        // 用预算兜底，避免极端过滤器下退化成对全图做一次无界遍历。
+        int target = Math.max(1, desiredMatches);
+        int budget = filtering ? Math.max(ef, target) * 32 : Integer.MAX_VALUE;
+        int expansions = 0;
+
+        while (!candidates.isEmpty() && expansions < budget) {
+            float nearestScore = candidates.peekScore();
+            int nearestId = candidates.popId();
+
+            if (!filtering) {
+                if (nearestScore < frontier.peekScore()) {
+                    break;
+                }
+            } else if (result.size() >= target && nearestScore < result.peekScore()) {
+                // 已经凑够目标条数，且剩余候选比已保留的最差匹配还差：
+                // 再走下去不可能改善结果集。这是「凑够即停」，不是「遇到不匹配就停」。
                 break;
             }
 
-            int count = neighborCount(nearest.id(), layer);
+            expansions++;
+            int count = neighborCount(nearestId, layer);
             for (int i = 0; i < count; i++) {
-                int neighbor = neighborAt(nearest.id(), layer, i);
+                int neighbor = neighborAt(nearestId, layer, i);
                 if (visited[neighbor] == token) {
                     continue;
                 }
                 visited[neighbor] = token;
 
                 float sim = similarity(query, queryOffset, neighbor);
-                SearchResult candidate = new SearchResult(neighbor, sim);
-                SearchResult currentBound = frontier.peek();
+                boolean promising = frontier.size() < ef || sim > frontier.peekScore();
 
-                if (frontier.size() < ef || currentBound == null || sim > currentBound.score()) {
-                    candidates.offer(candidate);
-                    frontier.offer(candidate);
+                if (promising) {
+                    candidates.push(neighbor, sim);
+                    frontier.push(neighbor, sim);
                     if (frontier.size() > ef) {
-                        frontier.poll();
+                        frontier.popId();
                     }
-                    // 导航与结果分开：前沿堆收下所有节点（图要能走下去），
-                    // 结果堆只收匹配的（返回给用户的必须满足过滤条件）。
-                    if (filtering && accepts(filter, neighbor)) {
-                        result.offer(candidate);
-                        if (result.size() > ef) {
-                            result.poll();
-                        }
+                }
+
+                // 关键修复：匹配判断必须在 promising 之外。
+                // 原实现把「收进 result」放在 promising 分支里，当 frontier 被
+                // 一堆不匹配的高分节点占满后，后面的匹配节点即使分数足够也不会被收进来，
+                // 高选择性过滤下会少返回甚至返回空。
+                if (filtering && accepts(filter, neighbor)) {
+                    result.push(neighbor, sim);
+                    if (result.size() > ef) {
+                        result.popId();
+                    }
+                    // 匹配节点即使没进前沿堆也要继续扩展它的邻居：
+                    // 它可能连着另一片匹配区域，而那片区域在非匹配的前沿里到不了。
+                    if (!promising && result.size() < target) {
+                        candidates.push(neighbor, sim);
                     }
                 }
             }
         }
 
-        List<SearchResult> sorted = new ArrayList<>(result);
-        sorted.sort(Comparator.comparingDouble(SearchResult::score).reversed());
-        return sorted;
+        // 不在遍历中建 SearchResult：由调用方一次性 drain 到复用数组，
+        // 只在最终返回 top-k 时分配对象。
+        return result;
+    }
+
+    /** 按索引容量准备线程本地 scratch（访问标记 + 三个可复用堆）。 */
+    private VisitedScratch scratchForCapacity() {
+        VisitedScratch scratch = visitedScratch.get();
+        if (scratch.visited.length < capacity) {
+            scratch.visited = new int[capacity];
+            scratch.token = 0;
+        }
+        return scratch;
+    }
+
+    /**
+     * 把堆里的元素按「分数降序、同分 id 升序」写进调用方数组。
+     *
+     * <p>max 堆依次弹出最好→最差；min 堆依次弹出最差→最好，所以反向填。
+     * 全过程只操作原始数组，不产生 SearchResult。
+     */
+    private static void drainDescending(IntFloatHeap heap, int[] outIds, float[] outScores) {
+        int n = heap.size();
+        if (heap.isMaxHeap()) {
+            for (int i = 0; i < n; i++) {
+                heap.popInto(outIds, outScores, i);
+            }
+        } else {
+            for (int i = n - 1; i >= 0; i--) {
+                heap.popInto(outIds, outScores, i);
+            }
+        }
     }
 
     /** 过滤判定。内部节点号要先换成业务 id —— 过滤条件是用户按业务字段写的。 */
     private boolean accepts(IntPredicate filter, int node) {
         return filter == null || filter.test(externalIdStore[node]);
+    }
+
+    /**
+     * 低选择性过滤时的精确线性扫描：顺序扫全部节点，只对通过 filter 的向量算距离。
+     *
+     * <p>为什么需要它：图遍历在 1% 选择性下即使把 ef 放大到 4096 也只能看到
+     * 候选池的一小部分，recall 上限被图结构卡死；而当合格文档只有几百条时，
+     * 直接全表 SIMD 线性扫描的总计算量反而更小，而且 <b>recall 是 100%</b>。
+     *
+     * <p>与 HNSW 搜索共享同一套 ThreadLocal scratch 和原始类型堆，
+     * 遍历过程不分配 SearchResult。
+     */
+    public List<SearchResult> exactFilteredSearch(float[] query, int k, IntPredicate filter) {
+        validate(query);
+        if (k <= 0) {
+            return List.of();
+        }
+        lock.readLock().lock();
+        try {
+            if (nodeCount == 0) {
+                return List.of();
+            }
+            float[] normalized = DistanceMetrics.normalizedCopy(query);
+            VisitedScratch scratch = scratchForCapacity();
+            IntFloatHeap top = scratch.exactTop;
+            top.clear();
+
+            for (int node = 0; node < nodeCount; node++) {
+                int externalId = externalIdStore[node];
+                if (filter != null && !filter.test(externalId)) {
+                    continue;
+                }
+                float score = quantization == Quantization.SQ8
+                        ? DistanceMetricsSimd.dotFloatByte(
+                                normalized, 0, quantizedStore, node * dimension,
+                                dimension, invQuantScale)
+                        : DistanceMetricsSimd.dot(
+                                normalized, 0, vectorStore, node * dimension, dimension);
+                top.push(externalId, score);
+                if (top.size() > k) {
+                    top.popId();
+                }
+            }
+
+            int take = top.size();
+            scratch.ensureOutput(take);
+            drainDescending(top, scratch.outputIds, scratch.outputScores);
+            List<SearchResult> result = new ArrayList<>(take);
+            for (int i = 0; i < take; i++) {
+                result.add(new SearchResult(
+                        scratch.outputIds[i], scratch.outputScores[i]));
+            }
+            return result;
+        } finally {
+            lock.readLock().unlock();
+        }
     }
 
     // =====================================================================
@@ -685,60 +1007,70 @@ public class HnswIndex implements VectorIndex {
      * <p>不足 {@code m} 时用被丢弃候选中最近的补齐（论文的
      * {@code keepPrunedConnections}），保证图上连通度不至于太差。
      *
-     * @param query       查询向量所在的数组
-     * @param queryOffset 查询向量在该数组中的起始下标
-     * @param candidates  候选（id 是内部节点号，score 是与 query 的相似度）
-     * @param m           最多选几个
+     * <p>参数是原始数组而不是 {@code List<SearchResult>}：建图路径也不装箱，
+     * 堆里 drain 出来的顺序已经按「分数降序、同分 id 升序」排好。
+     *
+     * @param ids     候选内部节点号
+     * @param scores  与 query 的相似度
+     * @param count   有效元素个数
+     * @param m       最多选几个
      */
-    private int[] selectNeighborsHeuristic(float[] query, int queryOffset,
-                                           List<SearchResult> candidates, int m) {
-        if (candidates.isEmpty() || m <= 0) {
+    private int[] selectNeighborsHeuristic(int[] ids, float[] scores, int count, int m) {
+        if (count <= 0 || m <= 0) {
             return new int[0];
         }
+        sortDescending(ids, scores, count);
 
-        List<SearchResult> sorted = new ArrayList<>(candidates);
-        sorted.sort(Comparator.comparingDouble(SearchResult::score).reversed());
+        int[] selected = new int[Math.min(m, count)];
+        int[] discarded = new int[count];
+        int selectedCount = 0;
+        int discardedCount = 0;
 
-        List<Integer> selected = new ArrayList<>(m);
-        List<Integer> discarded = new ArrayList<>();
-
-        for (SearchResult candidate : sorted) {
-            if (selected.size() >= m) {
-                discarded.add(candidate.id());
+        for (int i = 0; i < count; i++) {
+            if (selectedCount >= m) {
+                discarded[discardedCount++] = ids[i];
                 continue;
             }
 
             boolean addsNewDirection = true;
-            for (int chosen : selected) {
+            for (int j = 0; j < selectedCount; j++) {
                 // candidate 与已选邻居的相似度若高于它与 query 的相似度，
                 // 说明它已经被已选邻居"覆盖"了，收进来只是冗余
-                float simToChosen = similarityNodes(candidate.id(), chosen);
-                if (simToChosen > candidate.score()) {
+                if (similarityNodes(ids[i], selected[j]) > scores[i]) {
                     addsNewDirection = false;
                     break;
                 }
             }
 
             if (addsNewDirection) {
-                selected.add(candidate.id());
+                selected[selectedCount++] = ids[i];
             } else {
-                discarded.add(candidate.id());
+                discarded[discardedCount++] = ids[i];
             }
         }
 
         // keepPrunedConnections：连通度兜底
-        for (int id : discarded) {
-            if (selected.size() >= m) {
-                break;
-            }
-            selected.add(id);
+        for (int i = 0; i < discardedCount && selectedCount < m; i++) {
+            selected[selectedCount++] = discarded[i];
         }
+        return Arrays.copyOf(selected, selectedCount);
+    }
 
-        int[] out = new int[selected.size()];
-        for (int i = 0; i < out.length; i++) {
-            out[i] = selected.get(i);
+    /** 小数组插入排序：分数降序、同分 id 升序（与 SearchResult 的排序一致）。 */
+    private static void sortDescending(int[] ids, float[] scores, int count) {
+        for (int i = 1; i < count; i++) {
+            int id = ids[i];
+            float score = scores[i];
+            int j = i - 1;
+            while (j >= 0
+                    && (scores[j] < score || (scores[j] == score && ids[j] > id))) {
+                ids[j + 1] = ids[j];
+                scores[j + 1] = scores[j];
+                j--;
+            }
+            ids[j + 1] = id;
+            scores[j + 1] = score;
         }
-        return out;
     }
 
     // =====================================================================
@@ -781,6 +1113,13 @@ public class HnswIndex implements VectorIndex {
         if (vector.length != dimension) {
             throw new IllegalArgumentException(
                     "向量维度不匹配: 期望 " + dimension + "，实际 " + vector.length);
+        }
+        // NaN/Infinity 必须在这里拒绝：内积不会抛异常，只会让比较静默失效。
+        // 归一化遇到 NaN 后整条向量会变成 NaN，排序结果不可预测。
+        for (float value : vector) {
+            if (!Float.isFinite(value)) {
+                throw new IllegalArgumentException("向量包含非有限值（NaN/Infinity）");
+            }
         }
     }
 
@@ -841,20 +1180,30 @@ public class HnswIndex implements VectorIndex {
         // 精度跟着文件走：快照里是 int8，就必须用 SQ8 模式恢复，
         // 否则会拿 float 布局去解释 int8 字节，读出满屏垃圾
         Quantization quantization = data.quantizedStore() != null ? Quantization.SQ8 : Quantization.NONE;
-        HnswIndex index = new HnswIndex(data.dimension(), params, 42L, quantization);
+        // 按快照里的节点数一次分配到位：先分配 INITIAL_CAPACITY 再扩容等于
+        // 把最大的一块内存（向量存储）分配两次，10 万点 × 512 维就是 200 MB 的浪费。
+        int capacityNeeded = Math.max(data.nodeCount(), INITIAL_CAPACITY);
+        // 随机种子从节点数派生：恢复后再插入时不会和「从零建图」共用同一串
+        // 随机层高序列。它仍然是确定性的 —— 同一份快照恢复两次结果一致。
+        long restoreSeed = 42L + data.nodeCount();
+        HnswIndex index = new HnswIndex(
+                data.dimension(), params, restoreSeed, quantization, capacityNeeded);
         index.restore(data);
         return index;
     }
 
-    /** 把读回的数据装进各字段。容量按节点数精确分配，不带空余。 */
+    /** 把读回的数据装进各字段。容量已在构造器里按 nodeCount 分配好，这里不再分配。 */
     private void restore(HnswSnapshot.Data data) {
-        int capacityNeeded = Math.max(data.nodeCount(), INITIAL_CAPACITY);
-        allocate(capacityNeeded);
+        if (capacity < data.nodeCount()) {
+            // 防御：正常路径不会走到这里（readFrom 已经按 nodeCount 分配）
+            allocate(Math.max(data.nodeCount(), INITIAL_CAPACITY));
+        }
         ensureUpperStore(Math.max(data.upperStoreSize(), INITIAL_UPPER_STORE));
 
         // 刻度必须在解压之前恢复 —— 否则后面所有距离都会用错的编码解释
         if (data.quantScale() > 0) {
             this.quantScale = data.quantScale();
+            this.invQuantScale = 1f / quantScale;
         }
 
         if (quantization == Quantization.SQ8) {
@@ -875,6 +1224,45 @@ public class HnswIndex implements VectorIndex {
         this.nodeCount = data.nodeCount();
         this.entryPoint = data.entryPoint();
         this.maxLevel = data.maxLevel();
+
+        // 重建「业务 id → 节点」索引：恢复后继续 add() 时才能识别重复 id
+        idToNode.clear();
+        for (int node = 0; node < data.nodeCount(); node++) {
+            idToNode.put(externalIdStore[node], node);
+        }
+    }
+
+    /**
+     * 压实用的快照：在<b>短暂的读锁</b>内把存活节点的 id 与向量拷出来。
+     *
+     * <p>为什么返回副本而不是让调用方直接遍历：建新图要一百多秒，
+     * 期间必须让读请求继续跑。持读锁遍历全图等于把 113 秒的停顿原样搬过来；
+     * 这里只锁住「拷贝」这一小段（10 万 × 512 维约 200 MB memcpy），
+     * 拷完立刻释放，新图的构建完全在锁外进行。
+     *
+     * @param isDeleted 墓碑判定；{@code null} 表示全部保留
+     */
+    public List<Entry> snapshotLiveEntries(IntPredicate isDeleted) {
+        lock.readLock().lock();
+        try {
+            List<Entry> entries = new ArrayList<>(nodeCount);
+            for (int node = 0; node < nodeCount; node++) {
+                int externalId = externalIdStore[node];
+                if (isDeleted != null && isDeleted.test(externalId)) {
+                    continue;
+                }
+                float[] vector = new float[dimension];
+                readVector(node, vector);
+                entries.add(new Entry(externalId, vector));
+            }
+            return entries;
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    /** 压实快照里的一条：业务 id + 原始向量（SQ8 索引里是解码后的值）。 */
+    public record Entry(int id, float[] vector) {
     }
 
     // =====================================================================

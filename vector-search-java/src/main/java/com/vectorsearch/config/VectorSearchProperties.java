@@ -2,6 +2,7 @@ package com.vectorsearch.config;
 
 import com.vectorsearch.core.hnsw.HnswParams;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 /**
  * 服务配置，绑定 application.yml 的 {@code vector-search.*}。
@@ -114,7 +115,25 @@ public record VectorSearchProperties(
      */
     public record Search(String defaultMode, int candidatePool, int rrfK,
                          boolean rerankDefault, int rerankCandidates,
-                         Double vectorWeight, Double bm25Weight) {
+                         Double vectorWeight, Double bm25Weight,
+                         double filterLinearScanSelectivity,
+                         int filterLinearScanMaxDocs,
+                         boolean embeddingCacheEnabled,
+                         int embeddingCacheSize,
+                         long embeddingCacheTtlSeconds,
+                         boolean fallbackToBm25) {
+
+        /** 兼容旧测试/旧配置的 7 参数构造，其余参数用产品默认值。 */
+        public Search(String defaultMode, int candidatePool, int rrfK,
+                      boolean rerankDefault, int rerankCandidates,
+                      Double vectorWeight, Double bm25Weight) {
+            this(defaultMode, candidatePool, rrfK, rerankDefault, rerankCandidates,
+                    vectorWeight, bm25Weight, 0.05, 2000, true, 1000, 600, true);
+        }
+
+        // 有 7 参数兼容构造时，Spring 必须明确知道用 13 参数规范构造绑定，
+        // 否则会选中兼容构造、让 Wave 2B 的新字段永远拿默认值（静默失效）。
+        @ConstructorBinding
         public Search {
             if (defaultMode == null || defaultMode.isBlank()) {
                 defaultMode = "hybrid";
@@ -152,6 +171,23 @@ public record VectorSearchProperties(
                 throw new IllegalArgumentException(
                         "vector-search.search.default-mode 只能是 vector / bm25 / hybrid，实际是 "
                                 + defaultMode);
+            }
+            if (Double.isNaN(filterLinearScanSelectivity)
+                    || filterLinearScanSelectivity <= 0 || filterLinearScanSelectivity > 1) {
+                throw new IllegalArgumentException(
+                        "vector-search.search.filter-linear-scan-selectivity 必须在 (0,1] 之间，实际是 "
+                                + filterLinearScanSelectivity);
+            }
+            if (filterLinearScanMaxDocs < 0) {
+                throw new IllegalArgumentException(
+                        "vector-search.search.filter-linear-scan-max-docs 必须 >= 0，实际是 "
+                                + filterLinearScanMaxDocs);
+            }
+            if (embeddingCacheSize <= 0) {
+                embeddingCacheSize = 1000;
+            }
+            if (embeddingCacheTtlSeconds <= 0) {
+                embeddingCacheTtlSeconds = 600;
             }
         }
 

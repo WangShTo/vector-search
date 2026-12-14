@@ -11,16 +11,23 @@ import com.vectorsearch.client.dto.RerankResponse;
 import com.vectorsearch.config.AbstentionProperties;
 import com.vectorsearch.config.VectorSearchProperties;
 import com.vectorsearch.core.SearchResult;
+import com.vectorsearch.core.DistanceMetrics;
 import com.vectorsearch.core.fusion.RrfFusion;
+import com.vectorsearch.core.hnsw.HnswIndex;
 import com.vectorsearch.core.retrieval.AbstentionPolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.IntPredicate;
 
 /**
  * 检索编排：文本 → 向量 / 词项 → 索引查询 → 融合 → 回填原文。
@@ -59,19 +66,35 @@ public class SearchService {
     private final DocumentStore documentStore;
     private final VectorSearchProperties properties;
     private final AbstentionProperties abstentionProperties;
+    private final QueryEmbeddingCache embeddingCache;
 
+    @Autowired
     public SearchService(ModelServiceClient modelServiceClient,
                          VectorIndexManager indexManager,
                          SparseIndexManager sparseIndexManager,
                          DocumentStore documentStore,
                          VectorSearchProperties properties,
-                         AbstentionProperties abstentionProperties) {
+                         AbstentionProperties abstentionProperties,
+                         QueryEmbeddingCache embeddingCache) {
         this.modelServiceClient = modelServiceClient;
         this.indexManager = indexManager;
         this.sparseIndexManager = sparseIndexManager;
         this.documentStore = documentStore;
         this.properties = properties;
         this.abstentionProperties = abstentionProperties;
+        this.embeddingCache = embeddingCache;
+    }
+
+    /** 兼容旧测试/旧调用方：不启用查询缓存。 */
+    public SearchService(ModelServiceClient modelServiceClient,
+                         VectorIndexManager indexManager,
+                         SparseIndexManager sparseIndexManager,
+                         DocumentStore documentStore,
+                         VectorSearchProperties properties,
+                         AbstentionProperties abstentionProperties) {
+        this(modelServiceClient, indexManager, sparseIndexManager, documentStore,
+                properties, abstentionProperties,
+                new QueryEmbeddingCache(false, 0, 0));
     }
 
     public SearchResponse search(SearchRequest request) {
@@ -79,23 +102,35 @@ public class SearchService {
 
         String mode = normalizeMode(request.mode());
         int topK = request.topKOrDefault();
-        // 融合时两路各自要多召回一些，融合后才有足够的候选可挑
-        int pool = Math.max(topK, properties.search().candidatePool());
-
-        int efSearch = request.efSearch() != null
-                ? request.efSearch()
-                : properties.index().efSearch();
 
         boolean rerankRequested = request.rerank() != null
                 ? request.rerank()
                 : properties.search().rerankDefault();
 
-        // 过滤 = 未删除 ∧ 来源匹配。两者是同一类事：都在回答
-        // 「索引里的这一条，能不能占一个候选名额」。所以合成一个谓词推给索引，
-        // 而不是一个推下去、另一个等结果回来再筛。
-        Set<String> wantedSources = request.sourceSet();
-        java.util.function.IntPredicate filter = liveFilter(wantedSources);
-        double selectivity = selectivity(wantedSources);
+        // 融合时两路各自要多召回一些，融合后才有足够的候选可挑。
+        // 开了精排还要至少覆盖精排池，否则 reranker 只能给已入选的 topK 重排，
+        // 无法把召回排名 topK 之后的候选提上来。
+        int basePool = Math.max(topK, properties.search().candidatePool());
+        int pool = rerankRequested ? Math.max(basePool, rerankPool(topK)) : basePool;
+
+        int efSearch = request.efSearch() != null
+                ? request.efSearch()
+                : properties.index().efSearch();
+
+        // 过滤 = 未删除 ∧ 来源 ∧ 多字段 metadata（AND across keys，OR across values）。
+        // 三者合成一个按业务 id 判定的谓词，同时推给 HNSW 与 BM25。
+        List<String> wantedSources = List.copyOf(request.sourceSet());
+        Map<String, List<String>> filters = request.filterMap();
+        boolean filtering = !wantedSources.isEmpty()
+                || !filters.isEmpty()
+                || documentStore.deletedCount() > 0;
+        IntPredicate filter = filtering
+                ? id -> documentStore.matchesFilters(id, wantedSources, filters)
+                : null;
+        int matchingCount = filtering
+                ? documentStore.countMatchingLive(wantedSources, filters)
+                : documentStore.count();
+        double selectivity = selectivity(matchingCount);
         // 过滤会把候选池里的名额筛掉且不补回来，所以 ef 要按选择性放大
         int efEffective = effectiveEf(efSearch, pool, selectivity);
 
@@ -110,28 +145,56 @@ public class SearchService {
         // 编码是跨进程调用，后面是本地计算与另一类模型调用，优化手段完全不同，
         // 混在一起报就没法定位瓶颈了。
         long embeddingEndsAt = start;
+        boolean cacheHit = false;
+        boolean degraded = false;
+        String degradedReason = null;
+
         if (needDense) {
-            float[][] embedded = modelServiceClient.embed(List.of(request.query()));
-            embeddingEndsAt = System.nanoTime();
-            denseHits = indexManager.search(embedded[0], pool, efEffective, filter);
-        }
-        if (needSparse) {
-            // BM25 走的是倒排表，没有「图」可按选择性放大 ef，只能多取再筛。
-            // 它的单次开销本来就在亚毫秒级，多取一些是划算的。
-            int sparsePool = filter == null ? pool : sparsePool(pool, selectivity);
-            List<SearchResult> raw = sparseIndexManager.search(request.query(), sparsePool);
-            if (filter == null) {
-                sparseHits = raw;
+            String cacheKey = request.query().trim();
+            float[] queryVector = embeddingCache.get(cacheKey);
+            if (queryVector != null) {
+                cacheHit = true;
+                embeddingEndsAt = System.nanoTime();
             } else {
-                sparseHits = new ArrayList<>(raw.size());
-                for (SearchResult hit : raw) {
-                    if (filter.test(hit.id())) {
-                        sparseHits.add(hit);
+                try {
+                    float[][] embedded = modelServiceClient.embed(List.of(request.query()));
+                    if (embedded == null || embedded.length == 0 || embedded[0] == null) {
+                        throw new ModelServiceException("模型服务返回了空向量");
+                    }
+                    // 缓存里只放归一化后的副本；HNSW 内部再归一化是幂等的
+                    queryVector = DistanceMetrics.normalizedCopy(embedded[0]);
+                    embeddingCache.put(cacheKey, queryVector);
+                } catch (ModelServiceException e) {
+                    if (MODE_HYBRID.equals(mode) && properties.search().fallbackToBm25()) {
+                        // 混合模式的价值就是「模型挂了也还能用」；纯 vector 模式
+                        // 不能静默降级，调用方明确要的是向量结果。
+                        log.warn("模型服务不可用，hybrid 自动降级为 BM25: {}", e.getMessage());
+                        mode = MODE_BM25;
+                        needDense = false;
+                        needSparse = true;
+                        degraded = true;
+                        degradedReason = "model_service_unavailable";
+                        embeddingEndsAt = System.nanoTime();
+                    } else {
+                        throw e;
                     }
                 }
+                if (needDense) {
+                    embeddingEndsAt = System.nanoTime();
+                }
+            }
+
+            if (needDense) {
+                denseHits = searchDense(
+                        queryVector, pool, efEffective, filter,
+                        filtering, matchingCount, selectivity);
             }
         }
-        long searchStart = needDense ? embeddingEndsAt : start;
+        if (needSparse) {
+            // 原生下推：BM25 在打分阶段就跳过不合格文档，不再「先取 2000 再筛」
+            sparseHits = sparseIndexManager.search(request.query(), pool, filter);
+        }
+        long searchStart = embeddingEndsAt;
 
         // 拒答：在融合之前判，用两路的**原生分**。
         //
@@ -140,9 +203,17 @@ public class SearchService {
         // 而余弦 0.92、BM25 0.90。所以必须在融合之前取分。
         SearchResponse.Abstention abstention = null;
         if (abstentionProperties.on()) {
-            AbstentionPolicy.Signals signals = new AbstentionPolicy.Signals(
-                    denseHits == null || denseHits.isEmpty() ? null : denseHits.get(0).score(),
-                    sparseHits == null || sparseHits.isEmpty() ? null : sparseHits.get(0).score());
+            // null = 这一路根本没跑（例如 mode=vector 时没有 BM25）；
+            // 0.0 = 跑了但一条都没命中。两者必须区分：hybrid 下 BM25 零命中
+            // 应该以 0 分参与投票（or 规则会因此拒答），而不是被当成「缺席」跳过，
+            // 否则 BM25 的反对票被静默吞掉。
+            Float vectorTop1 = denseHits == null
+                    ? null
+                    : (denseHits.isEmpty() ? 0f : denseHits.get(0).score());
+            Float bm25Top1 = sparseHits == null
+                    ? null
+                    : (sparseHits.isEmpty() ? 0f : sparseHits.get(0).score());
+            AbstentionPolicy.Signals signals = new AbstentionPolicy.Signals(vectorTop1, bm25Top1);
             AbstentionPolicy.Decision decision = AbstentionPolicy.decide(
                     signals,
                     abstentionProperties.rule(),
@@ -160,7 +231,8 @@ public class SearchService {
                 // 这比空结果糟得多 —— 错误要显式，不要静默。
                 long end = System.nanoTime();
                 return respond(request.query(), mode, false, List.of(),
-                        start, embeddingEndsAt, searchStart, end, abstention);
+                        start, embeddingEndsAt, searchStart, end, abstention,
+                        cacheHit, degraded, degradedReason);
             }
         }
 
@@ -169,14 +241,20 @@ public class SearchService {
         // 这里故意按 pool（而不是 topK）来截断：被逻辑删除的文档仍然留在索引里，
         // 检索时要把它们过滤掉。如果一开始就只留 topK 条，删掉几篇之后
         // 结果就会不足 topK —— 先多留一些、过滤完再截断才对。
+        //
+        // 开了精排时要多留到 rerankCandidates：精排的意义就是从「召回排名靠后」的
+        // 候选里挑出真正相关的。只留 topK 条，reranker 再强也只能给已入选的
+        // topK 重新排序，没法把第 topK+1 名提上来。
+        int collectLimit = Math.max(topK, rerankRequested ? rerankPool(topK) : topK);
         List<SearchResult> candidates = fuse(mode, denseHits, sparseHits, Math.max(topK, pool));
         List<SearchResult> results = new ArrayList<>(candidates.size());
+        Set<Integer> seen = new HashSet<>();
         for (SearchResult candidate : candidates) {
-            if (documentStore.isDeleted(candidate.id())) {
+            if (documentStore.isDeleted(candidate.id()) || !seen.add(candidate.id())) {
                 continue;
             }
             results.add(candidate);
-            if (results.size() >= topK) {
+            if (results.size() >= collectLimit) {
                 break;
             }
         }
@@ -196,7 +274,28 @@ public class SearchService {
         long end = System.nanoTime();
 
         return respond(request.query(), mode, reranked, results,
-                start, embeddingEndsAt, searchStart, end, abstention);
+                start, embeddingEndsAt, searchStart, end, abstention,
+                cacheHit, degraded, degradedReason);
+    }
+
+    /**
+     * 稠密召回：低选择性过滤直接走精确 SIMD 线性扫描，否则走带过滤的图遍历。
+     *
+     * <p>阈值来自配置：合格文档数少（<= maxDocs）或占比低（<= selectivity）时，
+     * 全表扫描的计算量比图遍历还小，而且 recall 是 100%。
+     */
+    private List<SearchResult> searchDense(float[] query, int pool, int efEffective,
+                                           IntPredicate filter, boolean filtering,
+                                           int matchingCount, double selectivity) {
+        boolean exactScan = filtering
+                && filter != null
+                && (matchingCount <= properties.search().filterLinearScanMaxDocs()
+                    || selectivity <= properties.search().filterLinearScanSelectivity())
+                && indexManager.index() instanceof HnswIndex;
+        if (exactScan) {
+            return ((HnswIndex) indexManager.index()).exactFilteredSearch(query, pool, filter);
+        }
+        return indexManager.search(query, pool, efEffective, filter);
     }
 
     /**
@@ -212,8 +311,25 @@ public class SearchService {
      *
      * @return 精排后的结果；候选不足时原样返回
      */
+    /** 单次精排的硬上限：cross-encoder 是逐条前向，200 条已经是一秒级的操作。 */
+    private static final int MAX_RERANK_CANDIDATES = 200;
+
+    /**
+     * 精排候选数：取「topK」与「配置的 rerank-candidates」的较大者，再封顶。
+     *
+     * <p>取 max 而不是直接取配置值：topK 大于配置时，如果只精排配置值时那 topK 条
+     * 根本凑不出来；封顶则防止配置误写成 100000 时一次查询把服务打挂。
+     */
+    private int rerankPool(int topK) {
+        return Math.min(MAX_RERANK_CANDIDATES,
+                Math.max(topK, properties.search().rerankCandidates()));
+    }
+
     private List<SearchResult> applyRerank(String query, List<SearchResult> candidates, int topK) {
-        int pool = Math.min(candidates.size(), properties.search().rerankCandidates());
+        int pool = Math.min(candidates.size(), rerankPool(topK));
+        if (pool <= 0) {
+            return candidates;
+        }
         List<SearchResult> head = candidates.subList(0, pool);
 
         List<String> texts = new ArrayList<>(pool);
@@ -223,26 +339,40 @@ public class SearchService {
             texts.add(documentStore.get(candidate.id()).orElse(""));
         }
 
-        // 让 reranker 把所有候选都排一遍（而不是只要 topK），
+        // 让 reranker 把候选池里所有候选都排一遍（而不是只要 topK），
         // 这样候选不足 topK 时也不会丢结果
         List<RerankResponse.Item> ranked = modelServiceClient.rerank(query, texts, pool);
         if (ranked.isEmpty()) {
-            return candidates;
+            // 空结果说明这次精排没有产生任何可用排序。抛出去让上层走降级路径
+            //（reranked=false），而不是把未精排的候选伪装成精排结果。
+            throw new ModelServiceException("reranker 未返回任何结果");
         }
 
         List<SearchResult> reranked = new ArrayList<>(ranked.size());
+        Set<Integer> rerankedIds = new HashSet<>();
         for (RerankResponse.Item item : ranked) {
+            if (item.index() < 0 || item.index() >= head.size()) {
+                continue;
+            }
             SearchResult source = head.get(item.index());
+            if (!rerankedIds.add(source.id())) {
+                continue;
+            }
             // 分数换成 cross-encoder 的相关性分数 —— 与余弦相似度、RRF 分数
             // 都不是一个量纲，所以响应里用 reranked 标记区分
             reranked.add(new SearchResult(source.id(), item.score()));
         }
+        reranked.sort(java.util.Comparator
+                .comparingDouble(SearchResult::score).reversed()
+                .thenComparingInt(SearchResult::id));
 
-        // 被精排截断掉的尾巴接在后面：宁可多给调用方几条，也不要凭空丢结果
-        if (candidates.size() > pool) {
-            reranked.addAll(candidates.subList(pool, candidates.size()));
-        }
-        return reranked.size() > topK ? new ArrayList<>(reranked.subList(0, topK)) : reranked;
+        // 绝不把「没进精排池的尾巴」原样接在后面。
+        // 那会让同一个响应里同时出现 cross-encoder 分数（如 -2.3）和
+        // RRF/余弦分数（如 0.031 / 0.82），前端按分数排序时尾巴反而排到前面，
+        // 而且调用方无法从字段上区分哪条是哪种量纲。宁可少返回。
+        return reranked.size() > topK
+                ? new ArrayList<>(reranked.subList(0, topK))
+                : reranked;
     }
 
     /**
@@ -308,43 +438,18 @@ public class SearchService {
     }
 
     /**
-     * 选择性 = 合格的条目数 / <b>索引里的条目数</b>。
+     * 选择性 = 合格条目数 / 索引条目数（含墓碑）。
      *
-     * <p>分母用 {@code totalCount()}（含墓碑）而不是存活文档数：索引遍历时采到的
-     * 是索引里的条目，墓碑也是条目之一，只不过过不了谓词。
-     * 用存活数当分母会把选择性系统性高估 —— 墓碑越多偏得越厉害，
-     * 而偏差的方向恰好是「ef 给小」，正好是召回最怕的那一侧。
-     *
-     * <p>多选来源时是<b>各来源篇数之和</b>：一篇文档只属于一个来源，集合天然互斥，
-     * 所以求和就是并集大小。（如果将来支持多值标签，这里要改成去重后的并集 ——
-     * 直接求和会把重叠部分算两遍，选择性被高估，ef 就会给小。）
-     *
-     * <p>不过滤时返回 1。来源全都不存在时也返回 1 —— 让 ef 保持常规值，
-     * 反正是空结果，没必要为它把候选池撑到 4096。
+     * <p>分母用 {@code totalCount()} 而不是存活文档数：索引遍历时采到的是
+     * 索引里的条目，墓碑也是条目之一，只不过过不了谓词。用存活数会把选择性
+     * 系统性高估 —— 墓碑越多偏得越厉害，方向恰好是「ef 给小」。
      */
-    private double selectivity(Set<String> wanted) {
+    private double selectivity(int matchingCount) {
         int population = documentStore.totalCount();
         if (population <= 0) {
             return 1.0;
         }
-        long matching;
-        if (wanted == null || wanted.isEmpty()) {
-            // 没有来源条件时，合格的只有存活文档；墓碑就是不可见的那些
-            matching = documentStore.count();
-        } else {
-            java.util.Map<String, Integer> counts = documentStore.sourceCounts();
-            matching = 0;
-            for (String source : wanted) {
-                Integer n = counts.get(source);
-                if (n != null) {
-                    matching += n;
-                }
-            }
-            if (matching <= 0) {
-                return 1.0;
-            }
-        }
-        return Math.min(1.0, (double) matching / population);
+        return Math.min(1.0, (double) matchingCount / population);
     }
 
     /**
@@ -381,13 +486,17 @@ public class SearchService {
                                    long embeddingEndsAt,
                                    long searchStart,
                                    long end,
-                                   SearchResponse.Abstention abstention) {
+                                   SearchResponse.Abstention abstention,
+                                   boolean cacheHit,
+                                   boolean degraded,
+                                   String degradedReason) {
         List<SearchHit> hits = new ArrayList<>(results.size());
         for (SearchResult result : results) {
             hits.add(new SearchHit(
                     result.id(),
                     result.score(),
-                    documentStore.get(result.id()).orElse(null)));
+                    documentStore.get(result.id()).orElse(null),
+                    documentStore.customMetadataOf(result.id())));
         }
         return new SearchResponse(
                 query,
@@ -398,8 +507,11 @@ public class SearchService {
                 new SearchResponse.Timing(
                         toMillis(embeddingEndsAt - start),
                         toMillis(end - searchStart),
-                        toMillis(end - start)),
-                abstention);
+                        toMillis(end - start),
+                        cacheHit),
+                abstention,
+                degraded,
+                degradedReason);
     }
 
     /**
@@ -422,33 +534,82 @@ public class SearchService {
      */
     public IndexResult index(List<IndexDocumentRequest> documents, DocumentStore.DocMeta meta) {
         long start = System.nanoTime();
+        if (documents == null || documents.isEmpty()) {
+            return new IndexResult(0, indexManager.size(), properties.index().dimension(), 0L, 0L);
+        }
 
-        List<String> texts = new ArrayList<>(documents.size());
+        // 1) 先校验，再调模型，最后才动存储。
+        //    原实现是「边校验边写入」：第 3 条 id 为 null 时，前 2 条已经进了
+        //    DocumentStore 和两个索引，整批却返回 400 —— 库里留下半批数据。
+        List<IndexDocumentRequest> accepted = new ArrayList<>(documents.size());
+        Set<Integer> ids = new HashSet<>();
         for (IndexDocumentRequest document : documents) {
+            if (document == null) {
+                throw new IllegalArgumentException("文档不能为 null");
+            }
+            if (document.id() == null) {
+                throw new IllegalArgumentException("文档 id 不能为空");
+            }
+            if (document.text() == null || document.text().isBlank()) {
+                throw new IllegalArgumentException("文档 " + document.id() + " 的 text 不能为空");
+            }
+            if (!ids.add(document.id())) {
+                // 同一批里同 id 出现两次：后一条会覆盖前一条，但两条都会被 embedding，
+                // 语义上到底是「更新」还是「重复提交」无法区分，直接拒绝更安全
+                throw new IllegalArgumentException("同一批文档里 id 重复: " + document.id());
+            }
+            accepted.add(document);
+        }
+
+        List<String> texts = new ArrayList<>(accepted.size());
+        for (IndexDocumentRequest document : accepted) {
             texts.add(document.text());
         }
 
+        // 2) 编码（跨进程调用）也在任何写入之前。失败时存储完全没被碰过。
         float[][] vectors = modelServiceClient.embed(texts);
         long afterEmbedding = System.nanoTime();
 
-        for (int i = 0; i < documents.size(); i++) {
-            IndexDocumentRequest document = documents.get(i);
+        if (vectors == null || vectors.length != accepted.size()) {
+            throw new IllegalArgumentException(String.format(
+                    "模型返回的向量条数(%s)与文档条数(%d)不一致",
+                    vectors == null ? "null" : vectors.length, accepted.size()));
+        }
+        int dimension = properties.index().dimension();
+        for (int i = 0; i < vectors.length; i++) {
+            float[] vector = vectors[i];
+            if (vector == null || vector.length != dimension) {
+                throw new IllegalArgumentException(String.format(
+                        "第 %d 条文档的向量维度不匹配：期望 %d，实际 %s",
+                        i, dimension, vector == null ? "null" : vector.length));
+            }
+            for (float value : vector) {
+                if (!Float.isFinite(value)) {
+                    throw new IllegalArgumentException("第 " + i + " 条文档的向量包含 NaN/Infinity");
+                }
+            }
+        }
+
+        // 3) 全部校验通过之后才落库。重复 id 的替换语义由三条存储各自保证：
+        //    DocumentStore 原子替换原文与元数据、HnswIndex 原地更新节点、
+        //    Bm25Index 把旧版本标成 superseded。
+        for (int i = 0; i < accepted.size(); i++) {
+            IndexDocumentRequest document = accepted.get(i);
             // 每条自带的来源优先：整批可能来自不同文件（切好块的语料就是这样）。
             // 没带就退回请求级的来源，再没有就是「未标注」。
             DocumentStore.DocMeta documentMeta =
                     document.source() == null || document.source().isBlank()
                             ? meta
                             : DocumentStore.DocMeta.of(document.source(), meta.importedAt());
-            documentStore.put(document.id(), document.text(), documentMeta);
+            documentStore.put(document.id(), document.text(), documentMeta,
+                    document.metadata());
             indexManager.add(document.id(), vectors[i]);
             sparseIndexManager.add(document.id(), document.text());
         }
 
         long afterIndex = System.nanoTime();
-
-        int dimension = vectors.length > 0 ? vectors[0].length : properties.index().dimension();
         return new IndexResult(
-                documents.size(),
+                accepted.size(),
                 indexManager.size(),
                 dimension,
                 toMillis(afterEmbedding - start),
@@ -456,10 +617,16 @@ public class SearchService {
     }
 
     private String normalizeMode(String mode) {
-        if (mode == null || mode.isBlank()) {
-            return properties.search().defaultMode();
-        }
-        return mode.trim().toLowerCase();
+        String effective = mode == null || mode.isBlank()
+                ? properties.search().defaultMode()
+                : mode.trim().toLowerCase(Locale.ROOT);
+        // 未识别的 mode 直接报错。原来会静默落到 fuse() 的 default 分支
+        //（即 hybrid），用户以为在跑 vector，实际多调了一路 BM25。
+        return switch (effective) {
+            case MODE_VECTOR, MODE_BM25, MODE_HYBRID -> effective;
+            default -> throw new IllegalArgumentException(
+                    "mode 只能是 vector / bm25 / hybrid，实际是 " + mode);
+        };
     }
 
     private long toMillis(long nanos) {

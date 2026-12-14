@@ -16,8 +16,9 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      # 模型缓存。不挂的话每次重建容器都要重新下载 400 MB
-      - hf-cache:/root/.cache/huggingface
+      # 模型缓存。不挂的话每次重建容器都要重新下载 400 MB。
+      # 必须与 Dockerfile 里的非 root 用户 HF_HOME 对齐，否则容器里写不进去。
+      - hf-cache:/home/appuser/.cache/huggingface
     environment:
       # 默认用 CPU；有 NVIDIA 显卡且装了 nvidia-container-toolkit 时改成 cuda，
       # 同时要在下面加 runtime: nvidia
@@ -32,10 +33,13 @@ services:
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
-      timeout: 5s
+      timeout: 3s
       retries: 12
       # 首次启动要下载模型，留足时间；之后启动是秒级
       start_period: 120s
+    # 模型推理 + 动态批处理的内存上限。超过就 OOM 重启，
+    # 而不是把宿主机拖进 OOM killer（那会连带杀掉别的服务）。
+    mem_limit: 2304m
     restart: unless-stopped
 
   vector-search-java:
@@ -55,6 +59,16 @@ services:
     depends_on:
       model-service:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/stats"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      # JVM 启动 + 快照恢复；大索引恢复也远小于这个时间
+      start_period: 60s
+    # HNSW 索引常驻堆内，给 JVM 留 1.5 GB；超过会被容器内存限制杀掉，
+    # 而不是让整台机器开始 swap。
+    mem_limit: 1536m
     restart: unless-stopped
 
 volumes:

@@ -2,6 +2,7 @@ package com.vectorsearch.bench;
 
 import com.vectorsearch.core.DistanceMetrics;
 import com.vectorsearch.core.DistanceMetricsSimd;
+import com.vectorsearch.core.quant.ScalarQuantizer;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
@@ -53,6 +54,11 @@ public class DistanceBenchmark {
 
     private float[] a;
     private float[] b;
+    /** SQ8 存储：两个 float 向量编码后的 int8 形态。 */
+    private byte[] qa;
+    private byte[] qb;
+    private float invScale;
+    private float invScaleSq;
 
     @Setup(Level.Trial)
     public void setup() {
@@ -62,6 +68,14 @@ public class DistanceBenchmark {
         // 归一化后内积即余弦相似度，与实际使用场景一致
         DistanceMetrics.normalizeInPlace(a);
         DistanceMetrics.normalizeInPlace(b);
+
+        float scale = ScalarQuantizer.recommendedScale(dimension);
+        qa = new byte[dimension];
+        qb = new byte[dimension];
+        ScalarQuantizer.encode(a, 0, qa, 0, dimension, scale);
+        ScalarQuantizer.encode(b, 0, qb, 0, dimension, scale);
+        invScale = 1f / scale;
+        invScaleSq = invScale * invScale;
     }
 
     @Benchmark
@@ -82,6 +96,34 @@ public class DistanceBenchmark {
     @Benchmark
     public float simdL2Squared() {
         return DistanceMetricsSimd.l2Squared(a, b);
+    }
+
+    /**
+     * SQ8 融合内核的对照：float query × int8 存储。
+     *
+     * <p>scalar 版走 {@link DistanceMetrics#dotFloatByteScalar}（循环里只乘 byte），
+     * SIMD 版走 {@link DistanceMetricsSimd#dotFloatByte}（B2F + fma）。
+     * 两者都不做逐元素解码 / 除法。
+     */
+    @Benchmark
+    public float dotFloatByteScalar() {
+        return DistanceMetrics.dotFloatByteScalar(a, 0, qb, 0, dimension, invScale);
+    }
+
+    @Benchmark
+    public float dotFloatByteSimd() {
+        return DistanceMetricsSimd.dotFloatByte(a, 0, qb, 0, dimension, invScale);
+    }
+
+    /** SQ8 图构建路径：int8 × int8。 */
+    @Benchmark
+    public float dotByteByteScalar() {
+        return DistanceMetrics.dotByteByteScalar(qa, 0, qb, 0, dimension, invScaleSq);
+    }
+
+    @Benchmark
+    public float dotByteByteSimd() {
+        return DistanceMetricsSimd.dotByteByte(qa, 0, qb, 0, dimension, invScaleSq);
     }
 
     private static float[] randomVector(int dimension, Random random) {

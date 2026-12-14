@@ -16,6 +16,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /**
  * 索引的生命周期管理：创建、切换、加载、落盘、暴露查询入口。
@@ -57,6 +60,34 @@ public class VectorIndexManager {
     private volatile String indexType;
     /** 本次启动是否从快照恢复，以及耗时，供 /api/stats 展示。 */
     private volatile Long restoredInMillis;
+
+    /**
+     * 压实换锁。{@link #add} 持读锁（可并发），压实只在两个极短的临界区持写锁：
+     * 拍存活节点快照 + 安装 delta 队列、回放 delta + 换索引引用。
+     * 建图（10 万点约 113 秒）不在锁内，所以查询不会停、写入也只在拷贝期间停一下。
+     */
+    private final ReentrantReadWriteLock compactionLock = new ReentrantReadWriteLock();
+
+    /** 压实期间记录并发写入；不在压实时为 null。 */
+    private volatile DeltaBuffer deltaBuffer;
+
+    /** 压实期间的一条新增。vector 必须拷贝：调用方可能复用/修改自己的数组。 */
+    private record Delta(int id, float[] vector) {
+    }
+
+    private static final class DeltaBuffer {
+        private final Queue<Delta> deltas = new ConcurrentLinkedQueue<>();
+
+        void record(int id, float[] vector) {
+            deltas.add(new Delta(id, vector.clone()));
+        }
+
+        void replayInto(VectorIndex target) {
+            for (Delta delta : deltas) {
+                target.add(delta.id(), delta.vector());
+            }
+        }
+    }
 
     public VectorIndexManager(VectorSearchProperties properties, DocumentStore documentStore) {
         this.properties = properties;
@@ -101,21 +132,44 @@ public class VectorIndexManager {
                 return;
             }
 
+            Path documentsFile = documentsPath();
+            if (restored.size() > 0 && !Files.exists(documentsFile)) {
+                // 有向量却没有原文：如果先把 index 换上去，检索会返回一个
+                // 查不到内容的 id。这里当成坏快照整体回滚，而不是半恢复。
+                throw new IOException("快照包含 " + restored.size()
+                        + " 条向量，但缺少原文文件 " + documentsFile);
+            }
+
+            // 先加载原文，成功之后才提交索引引用。load() 内部先解析完再整体替换，
+            // 所以这里不会留下「文档装了一半」的状态。
+            int documents = documentStore.load(documentsFile);
+
             this.index = restored;
             // 精度跟着快照走，不跟着配置走：快照里存的是什么精度，恢复出来就是什么精度
             this.indexType = restored.quantization() == Quantization.SQ8
                     ? TYPE_HNSW_SQ8 : TYPE_HNSW;
 
-            int documents = documentStore.load(documentsPath());
             long millis = (System.nanoTime() - start) / 1_000_000L;
             this.restoredInMillis = millis;
 
             log.info("已从快照恢复索引: {} 条向量（{} 精度）, {} 篇文档, 耗时 {} ms（若重建图需数分钟）",
                     restored.size(), restored.quantization().code(), documents, millis);
-        } catch (IOException e) {
-            log.error("加载索引快照失败，从空索引开始（可删除 {} 后重新灌数据）: {}",
+        } catch (IOException | RuntimeException e) {
+            // 回滚到「空索引 + 空文档」的干净状态，绝不留半恢复的索引
+            documentStore.clear();
+            String fallbackType = configuredType();
+            this.index = create(fallbackType);
+            this.indexType = fallbackType;
+            this.restoredInMillis = null;
+            log.error("加载索引快照失败，已回滚到空索引（可删除 {} 后重新灌数据）: {}",
                     indexFile, e.getMessage());
         }
+    }
+
+    /** 配置决定的初始索引类型（没有快照时使用）。 */
+    private String configuredType() {
+        return properties.index().toQuantization() == Quantization.SQ8
+                ? TYPE_HNSW_SQ8 : TYPE_HNSW;
     }
 
     public VectorIndex index() {
@@ -132,7 +186,19 @@ public class VectorIndexManager {
     }
 
     public void add(int id, float[] vector) {
-        index.add(id, vector);
+        compactionLock.readLock().lock();
+        try {
+            index.add(id, vector);
+            // 索引写入成功后再记录 delta：非法向量在这里会抛异常，
+            // 若先记录，压实回放时会被同一条坏数据再炸一次。
+            // 读锁保证「写入 + 记录」与压实换引用互斥，不会漏。
+            DeltaBuffer buffer = deltaBuffer;
+            if (buffer != null) {
+                buffer.record(id, vector);
+            }
+        } finally {
+            compactionLock.readLock().unlock();
+        }
     }
 
     public List<SearchResult> search(float[] query, int k, int efSearch) {
@@ -219,12 +285,20 @@ public class VectorIndexManager {
      * @param type {@link #TYPE_HNSW} 或 {@link #TYPE_BRUTE_FORCE}
      */
     public synchronized void reset(String type) {
-        VectorIndex previous = this.index;
-        this.index = create(type);
-        this.indexType = type;
-        this.restoredInMillis = null;
-        log.info("索引已切换: {} -> {}（原索引 {} 条向量已丢弃）",
-                previous.name(), type, previous.size());
+        compactionLock.writeLock().lock();
+        try {
+            VectorIndex previous = this.index;
+            this.index = create(type);
+            this.indexType = type;
+            this.restoredInMillis = null;
+            // 切换索引时正在进行的压实没有意义了：丢掉它记录的 delta，
+            // 写锁保证不会有人再往里写。
+            this.deltaBuffer = null;
+            log.info("索引已切换: {} -> {}（原索引 {} 条向量已丢弃）",
+                    previous.name(), type, previous.size());
+        } finally {
+            compactionLock.writeLock().unlock();
+        }
     }
 
     /**
@@ -260,18 +334,43 @@ public class VectorIndexManager {
      */
     public synchronized CompactOutcome compact() {
         long start = System.nanoTime();
-        VectorIndex previous = this.index;
-        int before = previous.size();
 
+        VectorIndex previous;
+        int before;
+        List<SnapshotEntry> entries;
+        DeltaBuffer buffer = new DeltaBuffer();
+
+        // 临界区 1：拍存活节点快照 + 安装 delta 队列。
+        // 两者必须在同一把写锁里完成 —— 否则「快照之后、装上队列之前」的写入
+        // 既不在新图里、也没被记录，就是永久丢失。
+        compactionLock.writeLock().lock();
+        try {
+            previous = this.index;
+            before = previous.size();
+            entries = snapshotLiveEntries(previous);
+            deltaBuffer = buffer;
+        } finally {
+            compactionLock.writeLock().unlock();
+        }
+
+        // 建图完全在锁外：这就是「不再让读者/写者等 113 秒」的关键。
+        // 查询继续走 previous，写入走 previous + delta，两边都不受影响。
         VectorIndex fresh = create(indexType);
-        previous.forEach((externalId, vector) -> {
-            if (!documentStore.isDeleted(externalId)) {
-                fresh.add(externalId, vector);
-            }
-        });
+        for (SnapshotEntry entry : entries) {
+            fresh.add(entry.id(), entry.vector());
+        }
 
-        // volatile 写：已经拿到老引用的查询会跑完，新的查询立刻走新图
-        this.index = fresh;
+        // 临界区 2：回放压实期间的写入，然后换引用。
+        // 写锁保证回放期间没有新的写入插进来，因此 delta 就是全部遗漏。
+        compactionLock.writeLock().lock();
+        try {
+            buffer.replayInto(fresh);
+            // volatile 写：已经拿到老引用的查询会跑完，新的查询立刻走新图
+            this.index = fresh;
+            deltaBuffer = null;
+        } finally {
+            compactionLock.writeLock().unlock();
+        }
 
         int after = fresh.size();
         int removed = before - after;
@@ -279,6 +378,26 @@ public class VectorIndexManager {
         log.info("稠密索引压实完成: {} -> {} 条（丢弃 {} 个墓碑）, 耗时 {} ms",
                 before, after, removed, millis);
         return new CompactOutcome(before, after, removed);
+    }
+
+    /** 压实用的存活节点快照；HNSW 走它自己的短暂 readLock 拷贝，暴力检索直接遍历。 */
+    private List<SnapshotEntry> snapshotLiveEntries(VectorIndex source) {
+        List<SnapshotEntry> entries = new java.util.ArrayList<>();
+        if (source instanceof HnswIndex hnsw) {
+            for (HnswIndex.Entry entry : hnsw.snapshotLiveEntries(documentStore::isDeleted)) {
+                entries.add(new SnapshotEntry(entry.id(), entry.vector()));
+            }
+            return entries;
+        }
+        source.forEach((externalId, vector) -> {
+            if (!documentStore.isDeleted(externalId)) {
+                entries.add(new SnapshotEntry(externalId, vector));
+            }
+        });
+        return entries;
+    }
+
+    private record SnapshotEntry(int id, float[] vector) {
     }
 
     private VectorIndex create(String type) {

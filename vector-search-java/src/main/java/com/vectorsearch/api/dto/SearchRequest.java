@@ -4,9 +4,12 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -68,8 +71,28 @@ public record SearchRequest(
          * <p>并集的选择性 = 各来源篇数之和 / 存活文档数 —— 因为一篇文档只属于一个来源，
          * 各来源的集合天然互斥。如果将来支持多值标签，这条就要改成去重后的并集大小。
          */
-        List<String> sources
+        List<String> sources,
+
+        /**
+         * 多字段元数据过滤：AND across keys，OR across values within a key。
+         *
+         * <p>例如 {@code {"lang":["java","kotlin"],"tier":["core"]}} 表示
+         * lang 是 java 或 kotlin，且 tier 必须是 core。source 作为一等字段也可用
+         * {@code {"source":["a.md"]}} 过滤，与 {@link #sources()} 取并集。
+         *
+         * <p>限制 key/值数量与长度：过滤条件会进入每次检索的谓词，不能让它变成
+         * 无界输入。老调用方不传就是 null，行为与改造前完全一致。
+         */
+        @Size(max = 20, message = "filters 最多 20 个 key")
+        Map<@Size(max = 50) String,
+                @Size(max = 10) List<@Size(max = 100) String>> filters
 ) {
+
+    /** 兼容旧调用方：不带 metadata filters。 */
+    public SearchRequest(String query, Integer topK, Integer efSearch, String mode,
+                         Boolean rerank, String source, List<String> sources) {
+        this(query, topK, efSearch, mode, rerank, source, sources, null);
+    }
 
     public int topKOrDefault() {
         return topK == null ? 10 : topK;
@@ -93,5 +116,30 @@ public record SearchRequest(
             wanted.add(source.trim());
         }
         return wanted;
+    }
+
+    /**
+     * 归一化后的 metadata 过滤：去空白、去空值，返回不可变副本。
+     * 没有条件时返回空 Map（不是 null），方便下游统一处理。
+     */
+    public Map<String, List<String>> filterMap() {
+        if (filters == null || filters.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, List<String>> normalized = new LinkedHashMap<>();
+        for (Map.Entry<String, List<String>> entry : filters.entrySet()) {
+            String key = entry.getKey();
+            if (key == null || key.isBlank() || entry.getValue() == null) {
+                continue;
+            }
+            List<String> values = entry.getValue().stream()
+                    .filter(value -> value != null && !value.isBlank())
+                    .map(String::trim)
+                    .toList();
+            if (!values.isEmpty()) {
+                normalized.put(key.trim(), values);
+            }
+        }
+        return Map.copyOf(normalized);
     }
 }

@@ -86,6 +86,13 @@ public class ModelServiceClient {
             if (vector == null || vector.length == 0) {
                 throw new ModelServiceException("第 " + i + " 条文本的向量为空");
             }
+            // 顶层的 dimension 字段可能缺失或撒谎，逐条校验才是真正的保证。
+            // 维度不一致拖到索引里不会报错，只会让内积算出一个「看起来正常」的错分。
+            if (vector.length != expectedDimension) {
+                throw new ModelServiceException(String.format(
+                        "第 %d 条文本的向量维度不匹配：模型输出 %d 维，索引配置 %d 维",
+                        i, vector.length, expectedDimension));
+            }
             vectors[i] = vector;
         }
         return vectors;

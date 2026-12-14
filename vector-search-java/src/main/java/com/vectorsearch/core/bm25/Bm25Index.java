@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.IntPredicate;
 
 /**
  * BM25 稀疏检索 —— 从零实现，倒排索引 + 词频饱和 + 文档长度归一化。
@@ -69,12 +70,19 @@ public class Bm25Index {
 
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
 
+    /** 线程本地的打分/落戳/top-k 缓冲，跨查询复用，不产生每 posting 的装箱。 */
+    private final ThreadLocal<Bm25Scratch> scratch = ThreadLocal.withInitial(Bm25Scratch::new);
+
     /** term -> 倒排表。 */
     private final Map<String, PostingList> postings = new HashMap<>();
 
     // ---------- 扁平存储：内部 doc 号 -> 业务 id / 文档长度 ----------
     private int[] externalIds = new int[INITIAL_DOC_CAPACITY];
     private int[] docLengths = new int[INITIAL_DOC_CAPACITY];
+    /** 同一个业务 id 只保留最新一次写入的内部 doc 号。 */
+    private final Map<Integer, Integer> latestDoc = new HashMap<>();
+    /** 被同 id 新版本取代的旧内部 doc；检索时跳过，相当于逻辑删除。 */
+    private boolean[] superseded = new boolean[INITIAL_DOC_CAPACITY];
     private int docCount;
     private long totalTokens;
 
@@ -97,10 +105,129 @@ public class Bm25Index {
     }
 
     /**
+     * 读路径的线程本地暂存。
+     *
+     * <p>用 {@code stamps[doc] == currentStamp} 判断「本轮是否已经给这篇文档
+     * 打过分」，而不是每次查询 new 一个 HashMap 再 Integer/Double 装箱。
+     * stamp 递增到 int 上限时才整表清零一次。
+     */
+    private static final class Bm25Scratch {
+        double[] scores = new double[0];
+        int[] stamps = new int[0];
+        int[] touched = new int[0];
+        int touchedCount;
+        int stamp;
+
+        int[] topIds = new int[0];
+        float[] topScores = new float[0];
+        int[] resultIds = new int[0];
+        float[] resultScores = new float[0];
+
+        void ensureDocCapacity(int required) {
+            if (scores.length >= required) {
+                return;
+            }
+            int capacity = Math.max(required, Math.max(64, scores.length * 2));
+            scores = new double[capacity];
+            stamps = new int[capacity];
+            touched = new int[capacity];
+        }
+
+        void ensureTopCapacity(int required) {
+            if (topIds.length >= required) {
+                return;
+            }
+            int capacity = Math.max(required, Math.max(8, topIds.length * 2));
+            topIds = new int[capacity];
+            topScores = new float[capacity];
+        }
+
+        void ensureResultCapacity(int required) {
+            if (resultIds.length >= required) {
+                return;
+            }
+            int capacity = Math.max(required, Math.max(8, resultIds.length * 2));
+            resultIds = new int[capacity];
+            resultScores = new float[capacity];
+        }
+
+        int nextStamp() {
+            if (stamp == Integer.MAX_VALUE) {
+                java.util.Arrays.fill(stamps, 0);
+                stamp = 0;
+            }
+            return ++stamp;
+        }
+    }
+
+    /** 小顶堆的比较：a 比 b 更差（分数低，或同分业务 id 更大）。 */
+    private static boolean worseTop(float scoreA, int idA, float scoreB, int idB) {
+        if (scoreA != scoreB) {
+            return scoreA < scoreB;
+        }
+        return idA > idB;
+    }
+
+    /** 新元素是否优于堆顶（堆顶是最差）。 */
+    private static boolean betterThanTop(float score, int id, float topScore, int topId) {
+        if (score != topScore) {
+            return score > topScore;
+        }
+        return id < topId;
+    }
+
+    private static void siftUpTop(int[] ids, float[] scores, int index) {
+        while (index > 0) {
+            int parent = (index - 1) >>> 1;
+            if (!worseTop(scores[index], ids[index], scores[parent], ids[parent])) {
+                break;
+            }
+            swapTop(ids, scores, index, parent);
+            index = parent;
+        }
+    }
+
+    private static void siftDownTop(int[] ids, float[] scores, int size) {
+        int index = 0;
+        int half = size >>> 1;
+        while (index < half) {
+            int left = (index << 1) + 1;
+            int right = left + 1;
+            int worst = left;
+            if (right < size && worseTop(scores[right], ids[right], scores[left], ids[left])) {
+                worst = right;
+            }
+            if (!worseTop(scores[worst], ids[worst], scores[index], ids[index])) {
+                break;
+            }
+            swapTop(ids, scores, index, worst);
+            index = worst;
+        }
+    }
+
+    private static void popTopRoot(int[] ids, float[] scores, int size) {
+        int last = size - 1;
+        ids[0] = ids[last];
+        scores[0] = scores[last];
+        siftDownTop(ids, scores, last);
+    }
+
+    private static void swapTop(int[] ids, float[] scores, int i, int j) {
+        int id = ids[i];
+        ids[i] = ids[j];
+        ids[j] = id;
+        float score = scores[i];
+        scores[i] = scores[j];
+        scores[j] = score;
+    }
+
+    /**
      * 加入一篇文档。
      *
-     * <p>同一个 id 重复加入会当成<b>新文档</b>追加，而不是覆盖 ——
-     * 因为倒排表里删除旧文档很贵。服务层保证同一 id 不重复灌入。
+     * <p>同一个 id 重复加入 = <b>替换</b>：倒排表里删旧文档很贵，所以把旧版本
+     * 标记成 superseded（逻辑删除），检索时跳过；文档统计量仍会多算一条旧版本，
+     * 下次压实重建时会自然消失。追加两条同 id 的文档会让检索结果出现重复 id，
+     * 进而污染 RRF 融合。
      */
     public void add(int id, String text) {
         List<String> tokens = Bm25Tokenizer.tokenize(text);
@@ -118,6 +245,10 @@ public class Bm25Index {
         try {
             int internal = docCount;
             ensureCapacity(internal + 1);
+            Integer previous = latestDoc.put(id, internal);
+            if (previous != null) {
+                superseded[previous] = true;
+            }
             externalIds[internal] = id;
             docLengths[internal] = tokens.size();
             totalTokens += tokens.size();
@@ -140,6 +271,18 @@ public class Bm25Index {
      * 而不是把两种分数加权相加。
      */
     public List<SearchResult> search(String query, int k) {
+        return search(query, k, null);
+    }
+
+    /**
+     * 带原生过滤的 top-k：谓词在<b>打分阶段</b>就生效，不再先超量召回再筛。
+     *
+     * <p>对低选择性查询，先取 2000 条再筛既浪费打分又可能筛不够；
+     * 直接把 {@code filter} 推到 posting 遍历里，只给合格文档累加分数。
+     *
+     * @param filter 按业务 id 判定的谓词；null 等价于不过滤
+     */
+    public List<SearchResult> search(String query, int k, IntPredicate filter) {
         if (k <= 0) {
             return List.of();
         }
@@ -157,8 +300,17 @@ public class Bm25Index {
             }
             double averageLength = (double) totalTokens / docCount;
 
-            // 打分累加器是局部变量：放成字段就会在读路径上写共享状态
-            Map<Integer, Double> scores = new HashMap<>();
+            // 线程本地累加器：scores/stamps 按内部 doc 号索引，用 stamp 代替
+            // 「每次查询清零整个数组」。这样既不分配 HashMap，也不装箱 Integer/Double。
+            Bm25Scratch scratch = this.scratch.get();
+            scratch.ensureDocCapacity(docCount);
+            scratch.ensureTopCapacity(k);
+            int stamp = scratch.nextStamp();
+            scratch.touchedCount = 0;
+
+            double[] scores = scratch.scores;
+            int[] stamps = scratch.stamps;
+            int[] touched = scratch.touched;
 
             for (String term : terms) {
                 PostingList list = postings.get(term);
@@ -168,35 +320,68 @@ public class Bm25Index {
                 double idf = inverseDocumentFrequency(list.size);
                 for (int i = 0; i < list.size; i++) {
                     int doc = list.docIds[i];
+                    if (superseded[doc]) {
+                        // 同 id 的旧版本：保留在倒排表里（删起来贵），但不参与打分
+                        continue;
+                    }
+                    if (filter != null && !filter.test(externalIds[doc])) {
+                        // 过滤下推：不合格文档连分数都不累加
+                        continue;
+                    }
+                    if (stamps[doc] != stamp) {
+                        stamps[doc] = stamp;
+                        scores[doc] = 0.0;
+                        touched[scratch.touchedCount++] = doc;
+                    }
                     int tf = list.termFreqs[i];
                     double lengthRatio = docLengths[doc] / averageLength;
                     double denominator = tf + K1 * (1 - B + B * lengthRatio);
-                    double contribution = idf * (tf * (K1 + 1)) / denominator;
-                    scores.merge(doc, contribution, Double::sum);
+                    scores[doc] += idf * (tf * (K1 + 1)) / denominator;
                 }
             }
 
-            if (scores.isEmpty()) {
+            if (scratch.touchedCount == 0) {
                 return List.of();
             }
 
-            // 小顶堆保留 top-k，堆顶是当前最差的
-            PriorityQueue<SearchResult> heap = new PriorityQueue<>(
-                    Math.min(k, scores.size()), Comparator.comparingDouble(SearchResult::score));
-            for (Map.Entry<Integer, Double> entry : scores.entrySet()) {
-                // 对外用业务 id，内部 doc 号不暴露
-                SearchResult hit = new SearchResult(
-                        externalIds[entry.getKey()], entry.getValue().floatValue());
-                if (heap.size() < k) {
-                    heap.offer(hit);
-                } else if (hit.score() > heap.peek().score()) {
-                    heap.poll();
-                    heap.offer(hit);
+            // top-k 用两个原始数组做小顶堆（根是最差）。比较顺序与
+            // SearchResult.compareTo 完全一致：分数降序、同分业务 id 升序。
+            int[] topIds = scratch.topIds;
+            float[] topScores = scratch.topScores;
+            int topCount = 0;
+
+            for (int i = 0; i < scratch.touchedCount; i++) {
+                int doc = touched[i];
+                float score = (float) scores[doc];
+                int id = externalIds[doc];
+                if (topCount < k) {
+                    topIds[topCount] = id;
+                    topScores[topCount] = score;
+                    siftUpTop(topIds, topScores, topCount);
+                    topCount++;
+                } else if (betterThanTop(score, id, topScores[0], topIds[0])) {
+                    topIds[0] = id;
+                    topScores[0] = score;
+                    siftDownTop(topIds, topScores, topCount);
                 }
             }
 
-            List<SearchResult> result = new ArrayList<>(heap);
-            result.sort(null);
+            int resultCount = topCount;
+            scratch.ensureResultCapacity(resultCount);
+            int[] resultIds = scratch.resultIds;
+            float[] resultScores = scratch.resultScores;
+            // 小顶堆弹出顺序是最差 -> 最好；反向填数组得到降序
+            for (int i = resultCount - 1; i >= 0; i--) {
+                resultIds[i] = topIds[0];
+                resultScores[i] = topScores[0];
+                popTopRoot(topIds, topScores, topCount);
+                topCount--;
+            }
+
+            List<SearchResult> result = new ArrayList<>(resultCount);
+            for (int i = 0; i < resultCount; i++) {
+                result.add(new SearchResult(resultIds[i], resultScores[i]));
+            }
             return result;
         } finally {
             lock.readLock().unlock();
@@ -249,6 +434,8 @@ public class Bm25Index {
             postings.clear();
             externalIds = new int[INITIAL_DOC_CAPACITY];
             docLengths = new int[INITIAL_DOC_CAPACITY];
+            superseded = new boolean[INITIAL_DOC_CAPACITY];
+            latestDoc.clear();
             docCount = 0;
             totalTokens = 0;
         } finally {
@@ -263,5 +450,6 @@ public class Bm25Index {
         int newCapacity = Math.max(required, externalIds.length * 2);
         externalIds = java.util.Arrays.copyOf(externalIds, newCapacity);
         docLengths = java.util.Arrays.copyOf(docLengths, newCapacity);
+        superseded = java.util.Arrays.copyOf(superseded, newCapacity);
     }
 }

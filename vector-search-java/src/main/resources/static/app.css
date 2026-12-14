@@ -373,3 +373,39 @@ button, input, textarea, select { font-family: inherit; font-size: inherit; }
   .content { padding: 18px 16px 50px; }
   .topbar { padding: 14px 16px; }
 }
+
+/* ---- Wave 2B: 降级提示 / 缓存命中 / metadata 标签 ---- */
+.banner-host:empty { display: none; }
+.banner-host { padding: 12px 26px 0; }
+.degrade-banner {
+  border: 1px solid #6b4a1f;
+  background: linear-gradient(180deg, #2b2113, #221a10);
+  color: #f0c27a;
+  border-radius: 8px;
+  padding: 11px 14px;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.cache-tag {
+  display: inline-block;
+  margin-right: 9px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  border: 1px solid #2c6b55;
+  background: #122a22;
+  color: #58dcb0;
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+.meta-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 4px;
+  border: 1px solid #333b52;
+  background: var(--panel-2);
+  color: var(--ink-dim);
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+.meta-input { min-width: 240px; flex: 1; font-family: var(--mono); font-size: 12px; }

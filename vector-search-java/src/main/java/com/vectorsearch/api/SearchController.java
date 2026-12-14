@@ -10,12 +10,14 @@ import com.vectorsearch.core.VectorIndex;
 import com.vectorsearch.core.hnsw.HnswIndex;
 import com.vectorsearch.service.DocumentStore;
 import com.vectorsearch.service.IndexMaintenanceService;
+import com.vectorsearch.service.QueryEmbeddingCache;
 import com.vectorsearch.service.SearchService;
 import com.vectorsearch.service.SparseIndexManager;
 import com.vectorsearch.service.VectorIndexManager;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -35,19 +37,35 @@ public class SearchController {
     private final DocumentStore documentStore;
     private final ModelServiceClient modelServiceClient;
     private final IndexMaintenanceService maintenanceService;
+    private final QueryEmbeddingCache embeddingCache;
 
+    @Autowired
     public SearchController(SearchService searchService,
                             VectorIndexManager indexManager,
                             SparseIndexManager sparseIndexManager,
                             DocumentStore documentStore,
                             ModelServiceClient modelServiceClient,
-                            IndexMaintenanceService maintenanceService) {
+                            IndexMaintenanceService maintenanceService,
+                            QueryEmbeddingCache embeddingCache) {
         this.searchService = searchService;
         this.indexManager = indexManager;
         this.sparseIndexManager = sparseIndexManager;
         this.documentStore = documentStore;
         this.modelServiceClient = modelServiceClient;
         this.maintenanceService = maintenanceService;
+        this.embeddingCache = embeddingCache;
+    }
+
+    /** 兼容旧测试/旧 Spring 装配（缓存关闭）。 */
+    public SearchController(SearchService searchService,
+                            VectorIndexManager indexManager,
+                            SparseIndexManager sparseIndexManager,
+                            DocumentStore documentStore,
+                            ModelServiceClient modelServiceClient,
+                            IndexMaintenanceService maintenanceService) {
+        this(searchService, indexManager, sparseIndexManager, documentStore,
+                modelServiceClient, maintenanceService,
+                new QueryEmbeddingCache(false, 0, 0));
     }
 
     /** 语义检索。 */
@@ -95,7 +113,15 @@ public class SearchController {
                         maintenanceService.autoCompactEnabled(),
                         maintenanceService.autoCompactRatio(),
                         Math.round(maintenanceService.tombstoneRatio() * 1000) / 1000.0,
-                        maintenanceService.autoCompactions()));
+                        maintenanceService.autoCompactions()),
+                embeddingCacheStats(),
+                documentStore.metadataKeys());
+    }
+
+    private StatsResponse.EmbeddingCacheStats embeddingCacheStats() {
+        QueryEmbeddingCache.Stats stats = embeddingCache.stats();
+        return new StatsResponse.EmbeddingCacheStats(
+                stats.enabled(), stats.size(), stats.hitRate(), stats.hits(), stats.misses());
     }
 
     /**

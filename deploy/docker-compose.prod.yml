@@ -21,7 +21,8 @@ services:
     expose:
       - "8000"
     volumes:
-      - hf-cache:/root/.cache/huggingface
+      # 与 Dockerfile 的非 root 用户 HF_HOME 对齐
+      - hf-cache:/home/appuser/.cache/huggingface
     environment:
       - EMBEDDING_DEVICE=cpu
       - EMBEDDING_MODEL=BAAI/bge-small-zh-v1.5
@@ -33,10 +34,11 @@ services:
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 15s
-      timeout: 5s
+      timeout: 3s
       retries: 12
       # 首次启动要下载约 400MB 模型，留足时间；之后就很快了
       start_period: 300s
+    mem_limit: 2304m
     restart: unless-stopped
     logging:
       driver: json-file
@@ -52,16 +54,23 @@ services:
     environment:
       - MODEL_SERVICE_URL=http://model-service:8000
       - VECTOR_SEARCH_DATA_DIR=/app/data/index
-      # 管理密钥。宿主机上 export VECTOR_SEARCH_API_KEY=... 后这里会透传进去。
-      # 留空 = 不鉴权 = 删除与管理接口完全敞开（仅适合本地）。
-      # 对外暴露 8080 时**必须**设置，见 docs/DEPLOY.md 第五节。
-      - VECTOR_SEARCH_API_KEY=${VECTOR_SEARCH_API_KEY:-}
+      # 管理密钥。**生产必须设置**：这里用 :? 语法，未设置时 compose 直接报错退出，
+      # 而不是像 :- 那样悄悄传空字符串、让删除/管理接口完全敞开。
+      #   $env:VECTOR_SEARCH_API_KEY = '...'; docker compose -f ... up -d
+      - VECTOR_SEARCH_API_KEY=${VECTOR_SEARCH_API_KEY:?VECTOR_SEARCH_API_KEY must be set for production}
     volumes:
       # 索引快照与原文。不挂的话重建容器索引就丢了
       - index-data:/app/data/index
     depends_on:
       model-service:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/stats"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 60s
+    mem_limit: 1536m
     restart: unless-stopped
     logging:
       driver: json-file

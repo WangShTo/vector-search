@@ -5,7 +5,7 @@ on:
   pull_request:
 
 jobs:
-  # Java 检索服务：编译 + 40 个单元测试
+  # Java 检索服务：编译 + 154 个单元测试
   # 注意 JDK 必须是 21：Vector API（jdk.incubator.vector）只有它是稳定可用的孵化模块
   java:
     name: Java 单元测试
@@ -24,10 +24,12 @@ jobs:
         working-directory: vector-search-java
         run: mvn -B -ntp test
 
-  # Python 模型服务：语法检查 + 10 个单元测试
-  # 只装 numpy 和 pytest，不装 torch / sentence-transformers：
-  # 真正被测的 DynamicBatcher 通过构造参数接收 encode_fn，且 EmbeddingModel
-  # 里的 torch 是方法内延迟 import 的，所以测试不需要模型权重（约 1.1 GB）。
+  # Python 模型服务：语法检查 + 64 个单元测试
+  # 只装 requirements-dev.txt（numpy / pytest / fastapi / pydantic / httpx），
+  # **不装 torch / sentence-transformers**：
+  #   - DynamicBatcher 通过构造参数接收 encode_fn；
+  #   - LazyReranker 的模型在 _ensure_loaded 里才 import，测试直接注入假模型；
+  #   - TestClient 不进入 lifespan，因此不会触发真实模型加载。
   python:
     name: Python 单元测试
     runs-on: ubuntu-latest
@@ -40,7 +42,7 @@ jobs:
           python-version: '3.11'
 
       - name: 安装测试依赖
-        run: pip install numpy pytest
+        run: pip install -r model-service/requirements-dev.txt
 
       - name: 编译检查
         run: python -m compileall -q model-service/app
@@ -64,3 +66,6 @@ jobs:
             test -s "$base/$f" || { echo "缺少或为空: $base/$f"; exit 1; }
             echo "OK  $f  $(wc -c < "$base/$f") 字节"
           done
+
+      - name: 检查 app.js 语法
+        run: node --check vector-search-java/src/main/resources/static/app.js

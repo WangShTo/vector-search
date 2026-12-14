@@ -10,9 +10,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayDeque;
+import java.util.Deque;
 
 /**
  * 管理密钥校验 —— 保护「能把东西弄没」的接口。
@@ -62,15 +65,112 @@ public class ApiKeyFilter extends OncePerRequestFilter {
      *
      * <p>两条规则：<b>删除</b>（任何 {@code DELETE}）和<b>管理</b>（{@code /api/admin/**}）。
      * 其余一律放行。
+     *
+     * <p><b>路径必须先解码、归一化再判断</b>。直接看原始 URI 会被两种写法绕过：
+     * {@code /api/%61dmin/reset}（百分号编码）和 {@code /api//admin/reset}
+     * （重复斜杠）—— Spring MVC 的路由会解码并把它们映射到管理接口，
+     * 而 {@code startsWith("/api/admin")} 看不出这是同一个路径。
      */
     static boolean requiresKey(String method, String path) {
         if (path == null) {
             return false;
         }
-        if (path.startsWith("/api/admin")) {
+        // 删除无条件保护，与路径写法无关
+        if ("DELETE".equalsIgnoreCase(method)) {
             return true;
         }
-        return "DELETE".equalsIgnoreCase(method);
+        String normalized = normalizePath(path);
+        if (normalized == null) {
+            return false;
+        }
+        return normalized.equalsIgnoreCase("/api/admin")
+                || (normalized.length() > "/api/admin".length()
+                    && normalized.regionMatches(true, 0, "/api/admin/", 0, "/api/admin/".length()));
+    }
+
+    /**
+     * 把请求路径解码并归一化成<b>唯一</b>形式，供鉴权规则判断。
+     *
+     * <ul>
+     *   <li>百分号解码 <b>两遍</b>：拦下 {@code %2561}（双重编码成 {@code %61}）</li>
+     *   <li>反斜杠当分隔符、折叠重复斜杠、解析 {@code .} / {@code ..}</li>
+     *   <li>去掉 {@code ;jsessionid=...} 这类路径参数</li>
+     * </ul>
+     *
+     * <p>返回值以 {@code /} 开头、不含结尾斜杠；空路径返回 {@code "/"}。
+     */
+    static String normalizePath(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String path = raw;
+        int query = path.indexOf('?');
+        if (query >= 0) {
+            path = path.substring(0, query);
+        }
+        int fragment = path.indexOf('#');
+        if (fragment >= 0) {
+            path = path.substring(0, fragment);
+        }
+        // 两遍解码：%2561 -> %61 -> a
+        path = percentDecode(percentDecode(path));
+
+        Deque<String> segments = new ArrayDeque<>();
+        for (String segment : path.split("[/\\\\]+")) {
+            int parameter = segment.indexOf(';');
+            if (parameter >= 0) {
+                segment = segment.substring(0, parameter);
+            }
+            if (segment.isEmpty() || ".".equals(segment)) {
+                continue;
+            }
+            if ("..".equals(segment)) {
+                // 越过根目录的 .. 直接忽略，保持结果为绝对路径
+                if (!segments.isEmpty()) {
+                    segments.removeLast();
+                }
+                continue;
+            }
+            segments.addLast(segment);
+        }
+
+        if (segments.isEmpty()) {
+            return "/";
+        }
+        StringBuilder normalized = new StringBuilder(path.length() + 2);
+        for (String segment : segments) {
+            normalized.append('/').append(segment);
+        }
+        return normalized.toString();
+    }
+
+    /**
+     * 一次 UTF-8 百分号解码。非法的 {@code %} 序列原样保留，不抛异常 ——
+     * 鉴权层不能因为畸形输入把请求变成 500（那本身也是一种信息泄漏）。
+     */
+    private static String percentDecode(String value) {
+        if (value.indexOf('%') < 0) {
+            return value;
+        }
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream(value.length());
+        int i = 0;
+        while (i < value.length()) {
+            char c = value.charAt(i);
+            if (c == '%' && i + 2 < value.length()) {
+                int high = Character.digit(value.charAt(i + 1), 16);
+                int low = Character.digit(value.charAt(i + 2), 16);
+                if (high >= 0 && low >= 0) {
+                    bytes.write((high << 4) + low);
+                    i += 3;
+                    continue;
+                }
+            }
+            // 普通字符按 UTF-8 编码写入，保证混排的中文路径也能正确解码
+            byte[] encoded = String.valueOf(c).getBytes(StandardCharsets.UTF_8);
+            bytes.write(encoded, 0, encoded.length);
+            i++;
+        }
+        return bytes.toString(StandardCharsets.UTF_8);
     }
 
     /**
@@ -91,7 +191,11 @@ public class ApiKeyFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
-        if (!enabled() || !requiresKey(request.getMethod(), request.getRequestURI())) {
+        // 同时看原始 requestURI 与容器已解码的 servletPath：
+        // 任何一个归一化后命中受保护路径就必须带密钥，避免不同容器解码时机差异造成绕过
+        boolean needsKey = requiresKey(request.getMethod(), request.getRequestURI())
+                || requiresKey(request.getMethod(), request.getServletPath());
+        if (!enabled() || !needsKey) {
             chain.doFilter(request, response);
             return;
         }
