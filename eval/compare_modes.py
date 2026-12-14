@@ -40,7 +40,7 @@ def latest_eval_by_mode(results_dir: Path) -> dict:
 
 
 def main() -> int:
-    results_dir = Path("bench/results")
+    results_dir = Path(__file__).resolve().parents[1] / "bench" / "results"
     semantic_path = results_dir / "semantic-eval.json"
     if not semantic_path.exists():
         print(f"[错误] 找不到 {semantic_path}，先跑 evaluate_semantic.py", file=sys.stderr)
@@ -66,6 +66,10 @@ def main() -> int:
         }
 
     semantic = json.loads(semantic_path.read_text(encoding="utf-8"))
+    missing_sem = [m for m in MODES if m not in semantic]
+    if missing_sem:
+        print(f"[错误] {semantic_path} 缺少模式: {missing_sem}", file=sys.stderr)
+        return 1
 
     # 关键结论：平均表现与最差表现
     summary = {}

@@ -151,6 +151,7 @@ def main() -> int:
     recalls, mrrs, ndcgs = [], [], []
     embedding_ms, search_ms, total_ms = [], [], []
     failures = 0
+    abstained = 0
 
     for round_index in range(args.repeat):
         for item in queries:
@@ -169,6 +170,8 @@ def main() -> int:
                     print(f"[失败] {item['query'][:30]}... -> {exc}", file=sys.stderr)
                 continue
 
+            if (response.get("abstention") or {}).get("abstained"):
+                abstained += 1
             retrieved = [hit["id"] for hit in response.get("hits", [])]
             relevant = set(item["relevant_ids"])
 
@@ -198,6 +201,7 @@ def main() -> int:
         "repeat": args.repeat,
         "evaluations": evaluation_count,
         "failures": failures,
+        "abstained": abstained,
         "recall": statistics.fmean(recalls),
         "mrr": statistics.fmean(mrrs),
         "ndcg": statistics.fmean(ndcgs),
@@ -220,6 +224,9 @@ def main() -> int:
     (out_dir / f"{slug}.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    if abstained:
+        print(f"[警告] 本次评测有 {abstained}/{evaluation_count} 条触发了拒答（空结果会压低 recall）；"
+              f"做纯召回评测请设 VECTOR_SEARCH_ABSTENTION_ENABLED=false", file=sys.stderr)
     report = render_report(summary)
     report_path = out_dir / f"{slug}.md"
     report_path.write_text(report, encoding="utf-8")

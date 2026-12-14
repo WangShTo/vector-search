@@ -1,0 +1,460 @@
+[
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "com.vectorsearch.bench.DistanceBenchmark.dotByteByteScalar",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Users\\wst21\\tools\\jdk-21\\bin\\java.exe",
+        "jvmArgs" : [
+            "--add-modules=jdk.incubator.vector",
+            "--add-modules",
+            "jdk.incubator.vector"
+        ],
+        "jdkVersion" : "21.0.12.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.12.1+1-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "dimension" : "512"
+        },
+        "primaryMetric" : {
+            "score" : 335.96573448726923,
+            "scoreError" : 27.210644892850212,
+            "scoreConfidence" : [
+                308.755089594419,
+                363.17637938011944
+            ],
+            "scorePercentiles" : {
+                "0.0" : 330.13400824590764,
+                "50.0" : 334.2060351052142,
+                "90.0" : 347.6778415592131,
+                "95.0" : 347.6778415592131,
+                "99.0" : 347.6778415592131,
+                "99.9" : 347.6778415592131,
+                "99.99" : 347.6778415592131,
+                "99.999" : 347.6778415592131,
+                "99.9999" : 347.6778415592131,
+                "100.0" : 347.6778415592131
+            },
+            "scoreUnit" : "ns/op",
+            "rawData" : [
+                [
+                    347.6778415592131,
+                    334.2060351052142,
+                    330.13400824590764,
+                    330.9921758117673,
+                    336.81861171424384
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "com.vectorsearch.bench.DistanceBenchmark.dotByteByteSimd",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Users\\wst21\\tools\\jdk-21\\bin\\java.exe",
+        "jvmArgs" : [
+            "--add-modules=jdk.incubator.vector",
+            "--add-modules",
+            "jdk.incubator.vector"
+        ],
+        "jdkVersion" : "21.0.12.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.12.1+1-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "dimension" : "512"
+        },
+        "primaryMetric" : {
+            "score" : 53.900627815368466,
+            "scoreError" : 14.756787769841289,
+            "scoreConfidence" : [
+                39.14384004552718,
+                68.65741558520975
+            ],
+            "scorePercentiles" : {
+                "0.0" : 50.18736205758709,
+                "50.0" : 53.072253572460944,
+                "90.0" : 59.063218478609095,
+                "95.0" : 59.063218478609095,
+                "99.0" : 59.063218478609095,
+                "99.9" : 59.063218478609095,
+                "99.99" : 59.063218478609095,
+                "99.999" : 59.063218478609095,
+                "99.9999" : 59.063218478609095,
+                "100.0" : 59.063218478609095
+            },
+            "scoreUnit" : "ns/op",
+            "rawData" : [
+                [
+                    59.063218478609095,
+                    53.072253572460944,
+                    50.18736205758709,
+                    56.54194313887081,
+                    50.638361829314384
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "com.vectorsearch.bench.DistanceBenchmark.dotFloatByteScalar",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Users\\wst21\\tools\\jdk-21\\bin\\java.exe",
+        "jvmArgs" : [
+            "--add-modules=jdk.incubator.vector",
+            "--add-modules",
+            "jdk.incubator.vector"
+        ],
+        "jdkVersion" : "21.0.12.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.12.1+1-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "dimension" : "512"
+        },
+        "primaryMetric" : {
+            "score" : 314.77778235595935,
+            "scoreError" : 55.04948146985697,
+            "scoreConfidence" : [
+                259.7283008861024,
+                369.8272638258163
+            ],
+            "scorePercentiles" : {
+                "0.0" : 301.5994877053769,
+                "50.0" : 308.96546522060714,
+                "90.0" : 332.84602388566003,
+                "95.0" : 332.84602388566003,
+                "99.0" : 332.84602388566003,
+                "99.9" : 332.84602388566003,
+                "99.99" : 332.84602388566003,
+                "99.999" : 332.84602388566003,
+                "99.9999" : 332.84602388566003,
+                "100.0" : 332.84602388566003
+            },
+            "scoreUnit" : "ns/op",
+            "rawData" : [
+                [
+                    327.13823893789976,
+                    332.84602388566003,
+                    303.339696030253,
+                    301.5994877053769,
+                    308.96546522060714
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "com.vectorsearch.bench.DistanceBenchmark.dotFloatByteSimd",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Users\\wst21\\tools\\jdk-21\\bin\\java.exe",
+        "jvmArgs" : [
+            "--add-modules=jdk.incubator.vector",
+            "--add-modules",
+            "jdk.incubator.vector"
+        ],
+        "jdkVersion" : "21.0.12.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.12.1+1-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "dimension" : "512"
+        },
+        "primaryMetric" : {
+            "score" : 45.00436625164617,
+            "scoreError" : 8.504974326884637,
+            "scoreConfidence" : [
+                36.49939192476153,
+                53.509340578530804
+            ],
+            "scorePercentiles" : {
+                "0.0" : 42.23671634413357,
+                "50.0" : 44.41927820262608,
+                "90.0" : 47.79964196991246,
+                "95.0" : 47.79964196991246,
+                "99.0" : 47.79964196991246,
+                "99.9" : 47.79964196991246,
+                "99.99" : 47.79964196991246,
+                "99.999" : 47.79964196991246,
+                "99.9999" : 47.79964196991246,
+                "100.0" : 47.79964196991246
+            },
+            "scoreUnit" : "ns/op",
+            "rawData" : [
+                [
+                    44.41927820262608,
+                    42.23671634413357,
+                    46.61398471471399,
+                    47.79964196991246,
+                    43.95221002684477
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "com.vectorsearch.bench.DistanceBenchmark.scalarDot",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Users\\wst21\\tools\\jdk-21\\bin\\java.exe",
+        "jvmArgs" : [
+            "--add-modules=jdk.incubator.vector",
+            "--add-modules",
+            "jdk.incubator.vector"
+        ],
+        "jdkVersion" : "21.0.12.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.12.1+1-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "dimension" : "512"
+        },
+        "primaryMetric" : {
+            "score" : 271.01687507316456,
+            "scoreError" : 157.31440422602506,
+            "scoreConfidence" : [
+                113.7024708471395,
+                428.33127929918965
+            ],
+            "scorePercentiles" : {
+                "0.0" : 219.82921359069127,
+                "50.0" : 292.05527274324345,
+                "90.0" : 308.3597663140473,
+                "95.0" : 308.3597663140473,
+                "99.0" : 308.3597663140473,
+                "99.9" : 308.3597663140473,
+                "99.99" : 308.3597663140473,
+                "99.999" : 308.3597663140473,
+                "99.9999" : 308.3597663140473,
+                "100.0" : 308.3597663140473
+            },
+            "scoreUnit" : "ns/op",
+            "rawData" : [
+                [
+                    300.5339366274116,
+                    308.3597663140473,
+                    292.05527274324345,
+                    234.30618609042895,
+                    219.82921359069127
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "com.vectorsearch.bench.DistanceBenchmark.scalarL2Squared",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Users\\wst21\\tools\\jdk-21\\bin\\java.exe",
+        "jvmArgs" : [
+            "--add-modules=jdk.incubator.vector",
+            "--add-modules",
+            "jdk.incubator.vector"
+        ],
+        "jdkVersion" : "21.0.12.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.12.1+1-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "dimension" : "512"
+        },
+        "primaryMetric" : {
+            "score" : 294.60104036536126,
+            "scoreError" : 25.39787431395605,
+            "scoreConfidence" : [
+                269.2031660514052,
+                319.9989146793173
+            ],
+            "scorePercentiles" : {
+                "0.0" : 286.5003993058853,
+                "50.0" : 293.2108409704237,
+                "90.0" : 303.97478883896775,
+                "95.0" : 303.97478883896775,
+                "99.0" : 303.97478883896775,
+                "99.9" : 303.97478883896775,
+                "99.99" : 303.97478883896775,
+                "99.999" : 303.97478883896775,
+                "99.9999" : 303.97478883896775,
+                "100.0" : 303.97478883896775
+            },
+            "scoreUnit" : "ns/op",
+            "rawData" : [
+                [
+                    303.97478883896775,
+                    297.70823149724083,
+                    286.5003993058853,
+                    291.61094121428874,
+                    293.2108409704237
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "com.vectorsearch.bench.DistanceBenchmark.simdDot",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Users\\wst21\\tools\\jdk-21\\bin\\java.exe",
+        "jvmArgs" : [
+            "--add-modules=jdk.incubator.vector",
+            "--add-modules",
+            "jdk.incubator.vector"
+        ],
+        "jdkVersion" : "21.0.12.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.12.1+1-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "dimension" : "512"
+        },
+        "primaryMetric" : {
+            "score" : 31.779333099292376,
+            "scoreError" : 3.0107157673484597,
+            "scoreConfidence" : [
+                28.768617331943915,
+                34.79004886664084
+            ],
+            "scorePercentiles" : {
+                "0.0" : 31.041076699612287,
+                "50.0" : 31.696656594612485,
+                "90.0" : 33.062821988144506,
+                "95.0" : 33.062821988144506,
+                "99.0" : 33.062821988144506,
+                "99.9" : 33.062821988144506,
+                "99.99" : 33.062821988144506,
+                "99.999" : 33.062821988144506,
+                "99.9999" : 33.062821988144506,
+                "100.0" : 33.062821988144506
+            },
+            "scoreUnit" : "ns/op",
+            "rawData" : [
+                [
+                    31.696656594612485,
+                    31.811800168470537,
+                    31.28431004562207,
+                    31.041076699612287,
+                    33.062821988144506
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "com.vectorsearch.bench.DistanceBenchmark.simdL2Squared",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "C:\\Users\\wst21\\tools\\jdk-21\\bin\\java.exe",
+        "jvmArgs" : [
+            "--add-modules=jdk.incubator.vector",
+            "--add-modules",
+            "jdk.incubator.vector"
+        ],
+        "jdkVersion" : "21.0.12.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "21.0.12.1+1-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "dimension" : "512"
+        },
+        "primaryMetric" : {
+            "score" : 63.14569059804391,
+            "scoreError" : 15.562088730592,
+            "scoreConfidence" : [
+                47.58360186745191,
+                78.70777932863591
+            ],
+            "scorePercentiles" : {
+                "0.0" : 57.168253257873126,
+                "50.0" : 63.98996958341478,
+                "90.0" : 66.90135339350734,
+                "95.0" : 66.90135339350734,
+                "99.0" : 66.90135339350734,
+                "99.9" : 66.90135339350734,
+                "99.99" : 66.90135339350734,
+                "99.999" : 66.90135339350734,
+                "99.9999" : 66.90135339350734,
+                "100.0" : 66.90135339350734
+            },
+            "scoreUnit" : "ns/op",
+            "rawData" : [
+                [
+                    61.204214937575266,
+                    57.168253257873126,
+                    63.98996958341478,
+                    66.90135339350734,
+                    66.46466181784905
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    }
+]
+
+

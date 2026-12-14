@@ -1,0 +1,126 @@
+{
+  "nodeCount" : 50000,
+  "dimension" : 512,
+  "topK" : 10,
+  "efSearch" : 100,
+  "queries" : 20,
+  "buildMillis" : 39128,
+  "linearScanSelectivity" : 0.05,
+  "linearScanMaxDocs" : 2000,
+  "rows" : [ {
+    "requestedSelectivity" : 0.005,
+    "actualSelectivity" : 0.005,
+    "matchingDocs" : 250,
+    "topK" : 10,
+    "postFilter" : {
+      "recall" : 0.03,
+      "p50Micros" : 166.1,
+      "p95Micros" : 235.0,
+      "p99Micros" : 262.6
+    },
+    "pushdown" : {
+      "recall" : 0.25,
+      "p50Micros" : 430.6,
+      "p95Micros" : 782.7,
+      "p99Micros" : 1046.899
+    },
+    "adaptive" : {
+      "recall" : 1.0,
+      "p50Micros" : 190.8,
+      "p95Micros" : 336.6,
+      "p99Micros" : 376.7
+    }
+  }, {
+    "requestedSelectivity" : 0.01,
+    "actualSelectivity" : 0.01,
+    "matchingDocs" : 500,
+    "topK" : 10,
+    "postFilter" : {
+      "recall" : 0.07,
+      "p50Micros" : 251.199,
+      "p95Micros" : 392.299,
+      "p99Micros" : 471.6
+    },
+    "pushdown" : {
+      "recall" : 0.385,
+      "p50Micros" : 437.601,
+      "p95Micros" : 731.199,
+      "p99Micros" : 1138.1
+    },
+    "adaptive" : {
+      "recall" : 1.0,
+      "p50Micros" : 224.3,
+      "p95Micros" : 238.599,
+      "p99Micros" : 255.1
+    }
+  }, {
+    "requestedSelectivity" : 0.05,
+    "actualSelectivity" : 0.05,
+    "matchingDocs" : 2500,
+    "topK" : 10,
+    "postFilter" : {
+      "recall" : 0.245,
+      "p50Micros" : 115.4,
+      "p95Micros" : 252.601,
+      "p99Micros" : 373.199
+    },
+    "pushdown" : {
+      "recall" : 0.96,
+      "p50Micros" : 198.601,
+      "p95Micros" : 390.399,
+      "p99Micros" : 656.0
+    },
+    "adaptive" : {
+      "recall" : 1.0,
+      "p50Micros" : 391.1,
+      "p95Micros" : 860.2,
+      "p99Micros" : 989.9
+    }
+  }, {
+    "requestedSelectivity" : 0.2,
+    "actualSelectivity" : 0.2,
+    "matchingDocs" : 10000,
+    "topK" : 10,
+    "postFilter" : {
+      "recall" : 0.94,
+      "p50Micros" : 128.4,
+      "p95Micros" : 246.4,
+      "p99Micros" : 323.2
+    },
+    "pushdown" : {
+      "recall" : 1.0,
+      "p50Micros" : 285.0,
+      "p95Micros" : 438.599,
+      "p99Micros" : 476.7
+    },
+    "adaptive" : {
+      "recall" : 1.0,
+      "p50Micros" : 277.9,
+      "p95Micros" : 455.3,
+      "p99Micros" : 518.1
+    }
+  }, {
+    "requestedSelectivity" : 0.5,
+    "actualSelectivity" : 0.5,
+    "matchingDocs" : 25000,
+    "topK" : 10,
+    "postFilter" : {
+      "recall" : 1.0,
+      "p50Micros" : 169.6,
+      "p95Micros" : 370.4,
+      "p99Micros" : 457.8
+    },
+    "pushdown" : {
+      "recall" : 1.0,
+      "p50Micros" : 247.3,
+      "p95Micros" : 419.0,
+      "p99Micros" : 519.801
+    },
+    "adaptive" : {
+      "recall" : 1.0,
+      "p50Micros" : 220.3,
+      "p95Micros" : 409.499,
+      "p99Micros" : 526.7
+    }
+  } ]
+}

@@ -91,8 +91,10 @@ docker compose -f deploy/docker-compose.prod.yml logs -f
 看到下面这行才算真正就绪：
 
 ```
-模型服务已就绪，监听 0.0.0.0:8000
+模型服务就绪，向量维度 512
 ```
+
+> 生产编排（`deploy/docker-compose.prod.yml`）已配置内存上限与健康检查，并强制要求设置 `VECTOR_SEARCH_API_KEY`（留空会直接拒绝启动，防止误裸奔公网）。
 
 ### 5. 开放端口
 

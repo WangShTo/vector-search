@@ -30,7 +30,7 @@ param(
     [int]$WarmupIterations = 3,
     [int]$MeasureIterations = 8,
     [string]$IterationTime = '1s',
-    [string]$OutFile = 'bench/concurrent-pinned.json'
+    [string]$OutFile = 'bench/results/concurrent-pinned.json'
 )
 
 $ErrorActionPreference = 'Continue'
@@ -49,7 +49,10 @@ Write-Host $rule
 if ($NoPin) {
     Write-Host '  亲和性      : 不绑（对照组）'
 } else {
-    Write-Host ('  亲和性      : 0x{0:X}（逻辑核 {1}）' -f $Mask, (($Mask -band 0xFF).ToString('X2')))
+    # 不能只打印低 8 位：-Mask 0xFFFF / 0xFFFFFF 时那样会显示成 0xFF，
+    # 看起来像绑了 8 个核，实际配置完全不同。
+    $coreList = @(0..63 | Where-Object { (($Mask -shr $_) -band 1) -ne 0 })
+    Write-Host ('  亲和性      : 0x{0:X}（{1} 个逻辑核：{2}）' -f $Mask, $coreList.Count, ($coreList -join ','))
 }
 Write-Host "  规模        : n=$NodeCount dim=$Dimension efSearch=$EfSearch topK=$TopK"
 Write-Host "  轮次        : 预热 $WarmupIterations × $IterationTime，测量 $MeasureIterations × $IterationTime"
@@ -63,13 +66,20 @@ try {
     & $MvnCmd '-B' '-ntp' '-q' 'test-compile' 2>&1 | Where-Object { $_ -notmatch 'incubator' } | ForEach-Object { Write-Host "      $_" }
     if ($LASTEXITCODE -ne 0) { throw "编译失败，退出码 $LASTEXITCODE" }
 
-    if (-not (Test-Path 'target\cp.txt')) {
-        Write-Host '[2/3] 导出依赖 classpath'
+    $cpFile = 'target\cp.txt'
+    $needsClasspath = -not (Test-Path $cpFile)
+    if (-not $needsClasspath) {
+        # pom.xml 变了（加依赖/升版本）而 cp.txt 没变时，复用旧 classpath
+        # 会在运行时才报 NoClassDefFoundError；按时间戳重建一次只多几秒。
+        $needsClasspath = (Get-Item 'pom.xml').LastWriteTimeUtc -gt (Get-Item $cpFile).LastWriteTimeUtc
+    }
+    if ($needsClasspath) {
+        Write-Host '[2/3] 导出依赖 classpath（pom.xml 更新或文件不存在）'
         & $MvnCmd '-B' '-ntp' '-q' 'dependency:build-classpath' '-Dmdep.outputFile=target/cp.txt' '-Dmdep.includeScope=test' 2>&1 |
             Where-Object { $_ -notmatch 'incubator' } | ForEach-Object { Write-Host "      $_" }
         if ($LASTEXITCODE -ne 0) { throw "导出 classpath 失败" }
     } else {
-        Write-Host '[2/3] 复用已有的 target\cp.txt'
+        Write-Host '[2/3] 复用已有的 target\cp.txt（pom.xml 未更新）'
     }
     $classpath = "target\classes;target\test-classes;$((Get-Content 'target\cp.txt' -Raw).Trim())"
 
@@ -99,6 +109,10 @@ try {
 
     # ---------- 3. 启动并绑核 ----------
     Write-Host '[3/3] 运行 JMH（会先建图，约 30 秒后才出第一行结果）'
+    $resultPath = Join-Path $RepoRoot $OutFile
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $resultPath) | Out-Null
+    # 先删旧结果：JMH 失败但文件还在时，下面的成功判断会变成假阳性
+    Remove-Item $resultPath -Force -ErrorAction SilentlyContinue
     Remove-Item $stdout, $stderr -ErrorAction SilentlyContinue
     $launch = Get-Date
     $proc = Start-Process -FilePath $JavaExe -ArgumentList $jmhArgs -PassThru `
@@ -148,8 +162,13 @@ try {
         $lines = @(Get-Content $stdout)
         if ($lines.Count -gt $lastSize) { $lines[$lastSize..($lines.Count - 1)] | ForEach-Object { Write-Host "      $_" } }
     }
-    # Start-Process 配输出重定向时 $proc.ExitCode 常为 null（进程对象早于退出就释放了），
-    # 所以不拿退出码判成败，直接看结果文件 —— 那才是真正要的产物。
+    # Start-Process -PassThru 的 ExitCode 在少数情况下会是 null（进程对象过早释放）。
+    # null 时不假装成功：继续用下面的结果文件与 stderr 判定。
+    if ($null -ne $proc.ExitCode -and $proc.ExitCode -ne 0) {
+        Write-Host "JMH 退出码 $($proc.ExitCode)，stderr 末尾："
+        if (Test-Path $stderr) { Get-Content $stderr | Select-Object -Last 20 | ForEach-Object { Write-Host "      $_" } }
+        throw "JMH 运行失败（退出码 $($proc.ExitCode)）"
+    }
     $resultPath = Join-Path $RepoRoot $OutFile
     if (-not (Test-Path $resultPath)) {
         Write-Host 'JMH 没有产出结果文件，stderr 末尾：'

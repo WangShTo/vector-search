@@ -173,6 +173,20 @@ def main() -> int:
     tune_path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in tune_rows), encoding="utf-8")
     test_path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in test_rows), encoding="utf-8")
 
+    try:
+        return _run_tuning(args, rows, tune_rows, test_rows, tune_path, test_path)
+    finally:
+        for tmp in (tune_path, test_path):
+            try:
+                if tmp.exists():
+                    tmp.unlink()
+            except OSError:
+                pass
+
+
+def _run_tuning(args: argparse.Namespace, rows: list[dict], tune_rows: list[dict],
+                test_rows: list[dict], tune_path: Path, test_path: Path) -> int:
+
     print(f"调参集 {len(tune_rows)} 条 / 留出集 {len(test_rows)} 条（按文件顺序切，不随机）", flush=True)
 
     if not args.skip_load:

@@ -22,6 +22,19 @@
 
 $script:RepoRoot = Split-Path -Parent $PSScriptRoot
 
+function Get-JdkVersionKey {
+    # 从目录名里抽取数字版本并按数值排序。
+    # 纯字符串降序在 jdk-21 与 jdk-9 之间会排成 "9" > "21"（字典序），
+    # 于是脚本会选到更老的 JDK —— 这种错误只在换了目录命名后才会暴露。
+    param([string]$Name)
+    $match = [regex]::Match($Name, '(\d+)(?:[._-](\d+))?(?:[._-](\d+))?')
+    if (-not $match.Success) { return [version]'0.0.0' }
+    $parts = @(1..3 | ForEach-Object {
+        if ($match.Groups[$_].Success) { [int]$match.Groups[$_].Value } else { 0 }
+    })
+    return [version]::new($parts[0], $parts[1], $parts[2])
+}
+
 function Find-Jdk {
     # 1) JAVA_HOME 优先
     if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin\java.exe'))) {
@@ -32,7 +45,7 @@ function Find-Jdk {
     if (Test-Path $tools) {
         $candidate = Get-ChildItem $tools -Directory -ErrorAction SilentlyContinue |
             Where-Object { $_.Name -match '^jdk' -and (Test-Path (Join-Path $_.FullName 'bin\java.exe')) } |
-            Sort-Object Name -Descending | Select-Object -First 1
+            Sort-Object { Get-JdkVersionKey $_.Name } -Descending | Select-Object -First 1
         if ($candidate) { return $candidate.FullName }
     }
     # 3) 常见安装位置
@@ -41,7 +54,7 @@ function Find-Jdk {
         if (-not (Test-Path $root)) { continue }
         $candidate = Get-ChildItem $root -Directory -ErrorAction SilentlyContinue |
             Where-Object { Test-Path (Join-Path $_.FullName 'bin\java.exe') } |
-            Sort-Object Name -Descending | Select-Object -First 1
+            Sort-Object { Get-JdkVersionKey $_.Name } -Descending | Select-Object -First 1
         if ($candidate) { return $candidate.FullName }
     }
     # 4) PATH 上的 java
@@ -86,7 +99,7 @@ if ($env:PATH -notlike "*$javaBin*") {
 $script:JavaExe = Join-Path $javaBin 'java.exe'
 $script:MvnCmd = $mvnCmd
 
-# 版本自检：Spring Boot 3 需要 17+，低于此版本会在编译时给出难懂的错误。
+# 版本自检：项目需要 Java 21+（Vector API 是 21 的孵化模块，17 上根本不存在）。
 #
 # 从 JDK 的 release 文件读版本，而不是解析 `java -version`。两个原因：
 #   1. java -version 把版本号写到 stderr，在本脚本 ErrorActionPreference='Stop'
@@ -99,6 +112,6 @@ if (Test-Path $releaseFile) {
         Select-Object -First 1
     if ($match) { $major = [int]$match.Matches[0].Groups[1].Value }
 }
-if ($null -ne $major -and $major -lt 17) {
-    throw "检测到 Java $major，但本项目需要 Java 17 及以上（JAVA_HOME=$jdkHome）"
+if ($null -ne $major -and $major -lt 21) {
+    throw "检测到 Java $major，但本项目需要 Java 21 及以上（JAVA_HOME=$jdkHome）"
 }

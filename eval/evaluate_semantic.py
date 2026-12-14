@@ -97,6 +97,7 @@ def main() -> int:
         reciprocal_ranks: list[float] = []
         latencies: list[float] = []
         failures = 0
+        abstained = 0
 
         for item in queries:
             targets = set(item["relevant_sources"])
@@ -112,6 +113,8 @@ def main() -> int:
                     print(f"  [失败] {item['query'][:26]}... -> {exc}", file=sys.stderr)
                 continue
 
+            if (response.get("abstention") or {}).get("abstained"):
+                abstained += 1
             latencies.append(response.get("timing", {}).get("totalMs", 0))
             retrieved = [h["id"] for h in response.get("hits", [])]
 
@@ -132,7 +135,11 @@ def main() -> int:
             "mrr": statistics.fmean(reciprocal_ranks),
             "p50": statistics.median(latencies) if latencies else 0.0,
             "failures": failures,
+            "abstained": abstained,
         }
+        if abstained:
+            print(f"  [警告] mode={mode} 有 {abstained}/{len(queries)} 条触发了拒答（空结果会压低命中率）",
+                  file=sys.stderr)
 
     print(f"  {'模式':<10}{'命中率@' + str(args.top_k):>14}{'MRR@' + str(args.top_k):>13}{'P50 延迟':>13}")
     print("  " + "-" * 50)

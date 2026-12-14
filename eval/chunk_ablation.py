@@ -56,7 +56,7 @@ from build_dataset import STRATEGIES, read_corpus  # noqa: E402
 
 MODES = ["vector", "bm25", "hybrid"]
 
-# (策略, 块大小, 重叠) —— 400/50 是当前默认值，放在中间当锚点
+# (策略, 块大小, 重叠) —— 300/50 是当前运行时默认值，400/50 作基准查询锚点
 CONFIGS = [
     ("paragraph", 150, 50),
     ("paragraph", 200, 50),
@@ -91,20 +91,20 @@ def post_json(url: str, payload: dict, timeout: float) -> dict:
 # 指标
 # ----------------------------------------------------------------------
 
-def recall_at_k(retrieved: list[int], relevant: int, k: int) -> float:
-    return 1.0 if relevant in retrieved[:k] else 0.0
+def recall_at_k(retrieved: list[int], relevant: set[int], k: int) -> float:
+    return 1.0 if any(doc_id in relevant for doc_id in retrieved[:k]) else 0.0
 
 
-def reciprocal_rank(retrieved: list[int], relevant: int, k: int) -> float:
+def reciprocal_rank(retrieved: list[int], relevant: set[int], k: int) -> float:
     for rank, doc_id in enumerate(retrieved[:k], start=1):
-        if doc_id == relevant:
+        if doc_id in relevant:
             return 1.0 / rank
     return 0.0
 
 
-def ndcg_at_k(retrieved: list[int], relevant: int, k: int) -> float:
+def ndcg_at_k(retrieved: list[int], relevant: set[int], k: int) -> float:
     for rank, doc_id in enumerate(retrieved[:k], start=1):
-        if doc_id == relevant:
+        if doc_id in relevant:
             return 1.0 / math.log2(rank + 1)
     return 0.0
 
@@ -170,19 +170,20 @@ def build_base_queries(documents: list[dict], count: int,
     return queries
 
 
-def map_queries(chunks: list[dict], queries: list[dict]) -> tuple[dict, dict]:
-    """把固定查询映射到当前配置的块上，返回 (query->块id, 统计)。"""
+def map_queries(chunks: list[dict], queries: list[dict]) -> tuple[dict[int, set[int]], dict]:
+    """把固定查询映射到当前配置的块上，返回 (query索引->所有包含答案片段的块id集合, 统计)。"""
     normalized = [normalize(c["text"]) for c in chunks]
-    mapped: dict[int, int] = {}
+    mapped: dict[int, set[int]] = {}
     ambiguous = 0
     for index, item in enumerate(queries):
         needle = normalize(item["query"])
-        hits = [i for i, text in enumerate(normalized) if needle in text]
+        hits = [chunks[i]["id"] for i, text in enumerate(normalized) if needle in text]
         if not hits:
             continue
         if len(hits) > 1:
             ambiguous += 1
-        mapped[index] = hits[0]
+        # 多块命中（如 overlap 使相邻块都含完整片段）全部视为相关，避免单标签误罚
+        mapped[index] = set(hits)
     stats = {
         "queries_total": len(queries),
         "queries_kept": len(mapped),
@@ -210,29 +211,14 @@ def reset_and_load(service: str, chunks: list[dict], batch_size: int,
 # 评测
 # ----------------------------------------------------------------------
 
-def evaluate_mode(service: str, pairs: list[tuple[str, int]], mode: str,
-                  top_k: int, timeout: float) -> dict:
-    recalls, mrrs, ndcgs, latencies = [], [], [], []
-    failures = 0
-    for query_text, relevant in pairs:
-        try:
-            response = post_json(f"{service}/api/search", {
-                "query": query_text, "topK": top_k, "mode": mode,
-            }, timeout)
-        except (urllib.error.URLError, TimeoutError):
-            failures += 1
-            continue
-
-        retrieved = [hit["id"] for hit in (response.get("hits") or [])]
-        recalls.append(recall_at_k(retrieved, relevant, top_k))
-        mrrs.append(reciprocal_rank(retrieved, relevant, top_k))
-        ndcgs.append(ndcg_at_k(retrieved, relevant, top_k))
-        total_ms = (response.get("timing") or {}).get("totalMs")
-        if total_ms is not None:
-            latencies.append(float(total_ms))
-
-    if not recalls:
-        return {"error": "全部请求失败", "failures": failures}
+def summarize_per_query(records: list[tuple[float, float, float, float | None]],
+                        top_k: int, failures: int = 0, abstained: int = 0) -> dict:
+    if not records:
+        return {"error": "全部请求失败", "failures": failures, "abstained": abstained}
+    recalls = [r[0] for r in records]
+    mrrs = [r[1] for r in records]
+    ndcgs = [r[2] for r in records]
+    latencies = [r[3] for r in records if r[3] is not None]
     return {
         f"recall@{top_k}": round(statistics.fmean(recalls), 4),
         f"mrr@{top_k}": round(statistics.fmean(mrrs), 4),
@@ -241,7 +227,37 @@ def evaluate_mode(service: str, pairs: list[tuple[str, int]], mode: str,
         "latency_p95_ms": round(percentile(latencies, 95), 2),
         "evaluated": len(recalls),
         "failures": failures,
+        "abstained": abstained,
     }
+
+
+def evaluate_mode(service: str, pairs: list[tuple[int, str, set[int]]], mode: str,
+                  top_k: int, timeout: float) -> tuple[dict, dict[int, tuple[float, float, float, float | None]]]:
+    per_query: dict[int, tuple[float, float, float, float | None]] = {}
+    failures = 0
+    abstained = 0
+    for q_idx, query_text, relevant in pairs:
+        try:
+            response = post_json(f"{service}/api/search", {
+                "query": query_text, "topK": top_k, "mode": mode,
+            }, timeout)
+        except (urllib.error.URLError, TimeoutError):
+            failures += 1
+            continue
+
+        if (response.get("abstention") or {}).get("abstained"):
+            abstained += 1
+        retrieved = [hit["id"] for hit in (response.get("hits") or [])]
+        total_ms = (response.get("timing") or {}).get("totalMs")
+        per_query[q_idx] = (
+            recall_at_k(retrieved, relevant, top_k),
+            reciprocal_rank(retrieved, relevant, top_k),
+            ndcg_at_k(retrieved, relevant, top_k),
+            float(total_ms) if total_ms is not None else None,
+        )
+
+    summary = summarize_per_query(list(per_query.values()), top_k, failures, abstained)
+    return summary, per_query
 
 
 def main() -> int:
@@ -266,6 +282,8 @@ def main() -> int:
 
     results = []
     kept_sets: list[set[int]] = []
+    hybrid_per_query_by_label: dict[str, dict[int, tuple[float, float, float, float | None]]] = {}
+    any_abstained = False
     for strategy, size, overlap in CONFIGS:
         label = f"{strategy[0]}-{size}-{overlap}"
         if args.only and args.only != label:
@@ -297,14 +315,20 @@ def main() -> int:
             reset_and_load(args.service, chunks, args.batch_size, args.timeout), 1)
         print(f"  建索引 {entry['index_seconds']} 秒", flush=True)
 
-        pairs = [(queries[i]["query"], chunk_id) for i, chunk_id in mapped.items()]
+        pairs = [(i, queries[i]["query"], chunk_ids) for i, chunk_ids in mapped.items()]
         for mode in MODES:
-            metrics = evaluate_mode(args.service, pairs, mode, args.top_k, args.timeout)
+            metrics, per_q = evaluate_mode(args.service, pairs, mode, args.top_k, args.timeout)
             entry[mode] = metrics
+            if metrics.get("abstained", 0) > 0:
+                any_abstained = True
+            if mode == "hybrid":
+                hybrid_per_query_by_label[label] = per_q
             print(f"  {mode:<7} recall@{args.top_k}="
                   f"{metrics.get(f'recall@{args.top_k}', 0):.4f}  "
                   f"MRR={metrics.get(f'mrr@{args.top_k}', 0):.4f}  "
-                  f"P95={metrics.get('latency_p95_ms', 0):.1f}ms", flush=True)
+                  f"P95={metrics.get('latency_p95_ms', 0):.1f}ms"
+                  + (f"  [警告: 拒答 {metrics.get('abstained')} 条]" if metrics.get("abstained") else ""),
+                  flush=True)
 
         results.append(entry)
         print(flush=True)
@@ -313,19 +337,16 @@ def main() -> int:
         print("[错误] 没有跑任何配置", file=sys.stderr)
         return 1
 
-    # 公共子集：在所有跑过的配置里都能映射成功的那些查询
+    # 公共子集：直接复用首轮每条查询的评测结果做同题切片（无需重复重建索引，避免 HNSW 随机性漂移）
     common = set.intersection(*kept_sets) if kept_sets else set()
     if common:
-        print(f"公共子集：{len(common)} 条查询在所有配置里都能映射，重跑一次做同题对比")
+        print(f"公共子集：{len(common)} 条查询在所有配置里都能映射（基于首轮同索引结果切片）")
         for entry in results:
-            strategy, size, overlap = entry["strategy"], entry["chunk_size"], entry["overlap"]
-            chunks = chunk_documents(documents, strategy, size, overlap)
-            mapped, _ = map_queries(chunks, queries)
-            reset_and_load(args.service, chunks, args.batch_size, args.timeout)
-            pairs = [(queries[i]["query"], mapped[i]) for i in sorted(common) if i in mapped]
+            per_q = hybrid_per_query_by_label.get(entry["label"], {})
+            subset_records = [per_q[i] for i in sorted(common) if i in per_q]
             entry["common_subset"] = {
-                "size": len(pairs),
-                "hybrid": evaluate_mode(args.service, pairs, "hybrid", args.top_k, args.timeout),
+                "size": len(subset_records),
+                "hybrid": summarize_per_query(subset_records, args.top_k),
             }
             hybrid = entry["common_subset"]["hybrid"]
             print(f"  {entry['label']:<10} hybrid recall@{args.top_k}="
@@ -342,7 +363,8 @@ def main() -> int:
             "seed": args.seed,
             "document_count": len(documents),
             "common_subset": len(common),
-            "abstention": "disabled",
+            "multi_chunk_relevant": True,
+            "abstention": "triggered_warning" if any_abstained else "not_triggered",
         },
         "configs": results,
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),

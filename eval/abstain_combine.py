@@ -43,8 +43,15 @@ def evaluate(pos: list[dict], neg: list[dict], pair: tuple[str, str], mode: str,
              t1: float, t2: float) -> dict:
     a, b = pair
 
+    def _signal(row: dict, key: str) -> float | None:
+        val = row.get(key)
+        # BM25 0 命中在旧数据中记为 null，其真实语义是词面分 0.0，绝不能当成「跳过拒答」
+        if val is None and key == "bm25Top1":
+            return 0.0
+        return float(val) if val is not None else None
+
     def low(row: dict) -> bool:
-        va, vb = row.get(a), row.get(b)
+        va, vb = _signal(row, a), _signal(row, b)
         if va is None or vb is None:
             return False
         fa, fb = va < t1, vb < t2
@@ -87,8 +94,12 @@ def main() -> int:
     results = []
     for spec in args.pairs.split(","):
         a, b = spec.split(":")
-        grid_a = quantiles([r[a] for r in pos + neg if r.get(a) is not None], args.steps)
-        grid_b = quantiles([r[b] for r in pos + neg if r.get(b) is not None], args.steps)
+        vals_a = [0.0 if (r.get(a) is None and a == "bm25Top1") else r[a]
+                  for r in pos + neg if r.get(a) is not None or a == "bm25Top1"]
+        vals_b = [0.0 if (r.get(b) is None and b == "bm25Top1") else r[b]
+                  for r in pos + neg if r.get(b) is not None or b == "bm25Top1"]
+        grid_a = quantiles(vals_a, args.steps)
+        grid_b = quantiles(vals_b, args.steps)
         for mode in ("and", "or"):
             for t1 in grid_a:
                 for t2 in grid_b:

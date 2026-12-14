@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -37,11 +38,12 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 
-def post_json(url: str, payload: dict, timeout: float) -> dict:
+def post_json(url: str, payload: dict, timeout: float, api_key: str = "") -> dict:
     data = json.dumps(payload).encode("utf-8")
-    request = urllib.request.Request(
-        url, data=data,
-        headers={"Content-Type": "application/json"}, method="POST")
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["X-API-Key"] = api_key
+    request = urllib.request.Request(url, data=data, headers=headers, method="POST")
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8"))
 
@@ -68,6 +70,8 @@ def main() -> int:
     parser.add_argument("--limit", type=int, default=None, help="只灌前 N 条（调试用）")
     parser.add_argument("--reset", action="store_true",
                         help="先清空索引（切换实现或重新开始时会用到）")
+    parser.add_argument("--api-key", default=os.getenv("VECTOR_SEARCH_API_KEY", ""),
+                        help="管理密钥（也可用环境变量 VECTOR_SEARCH_API_KEY）")
     args = parser.parse_args()
 
     corpus_path = Path(args.corpus)
@@ -86,7 +90,7 @@ def main() -> int:
 
     if args.reset:
         print("清空索引...")
-        post_json(f"{args.service}/api/admin/reset?type=hnsw", {}, args.timeout)
+        post_json(f"{args.service}/api/admin/reset?type=hnsw", {}, args.timeout, args.api_key)
 
     print(f"语料: {corpus_path}（{len(chunks)} 条）")
     print(f"批大小: {args.batch_size}")
@@ -94,17 +98,21 @@ def main() -> int:
     started = time.time()
     indexed = 0
     failed_batches = 0
+    consecutive_failures = 0
 
     for start in range(0, len(chunks), args.batch_size):
         batch = chunks[start : start + args.batch_size]
         payload = {"documents": [_to_document(c) for c in batch]}
         try:
-            result = post_json(f"{args.service}/api/documents", payload, args.timeout)
+            result = post_json(f"{args.service}/api/documents", payload,
+                               args.timeout, args.api_key)
             indexed += result["indexed"]
+            consecutive_failures = 0
         except urllib.error.URLError as exc:
             failed_batches += 1
+            consecutive_failures += 1
             print(f"  [失败] 第 {start // args.batch_size + 1} 批: {exc}", file=sys.stderr)
-            if failed_batches >= 3:
+            if consecutive_failures >= 3:
                 print("[中止] 连续多批失败，检查服务是否正常", file=sys.stderr)
                 return 1
             continue

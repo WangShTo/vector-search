@@ -129,6 +129,10 @@ try {
         $jmhArguments = $jvmArgs + @(
             '-cp', $classpath,
             'org.openjdk.jmh.Main',
+            # 并发基准必须在绑核脚本里跑（bench_concurrency_pinned.ps1）。
+            # 这里的 JMH 不绑核，混进并发测试会把 P/E 核调度噪声当成锁争用，
+            # 数字没有可比性 —— 所以明确排除。
+            '-e', 'ConcurrentSearchBenchmark.*',
             '-p', "nodeCount=$NodeCount",
             '-p', "dimension=$Dimension",
             '-p', "topK=$TopK",

@@ -132,31 +132,46 @@ def search(body: dict) -> dict:
         except (urllib.error.URLError, OSError, TimeoutError) as exc:
             last = exc
             time.sleep(0.5 * (attempt + 1))
-    raise RuntimeError(f"检索失败：{exc if last is None else last}")
-
-
-def top_scores(query: str, mode: str, top_k: int, rerank: bool) -> list[float]:
-    out = search({"query": query, "mode": mode, "topK": top_k, "rerank": rerank})
-    hits = out.get("hits") or []
-    return [float(h.get("score", 0.0)) for h in hits]
+    raise RuntimeError(f"检索失败：{last}")
 
 
 def snoop(query: str) -> dict:
-    """一条查询收齐四个信号。"""
-    vec = top_scores(query, "vector", 1, False)
-    bm = top_scores(query, "bm25", 1, False)
-    rrf = top_scores(query, "hybrid", 1, False)
+    """一条查询收齐四个信号（兼容服务端已开拒答的情况）。"""
+    vec_out = search({"query": query, "mode": "vector", "topK": 1, "rerank": False})
+    bm_out = search({"query": query, "mode": "bm25", "topK": 1, "rerank": False})
+    rrf_out = search({"query": query, "mode": "hybrid", "topK": 1, "rerank": False})
     out = search({"query": query, "mode": "hybrid", "topK": 10, "rerank": True})
+
+    vec_hits = vec_out.get("hits") or []
+    bm_hits = bm_out.get("hits") or []
+    rrf_hits = rrf_out.get("hits") or []
     hits = out.get("hits") or []
+
+    vec_abst = vec_out.get("abstention") or {}
+    bm_abst = bm_out.get("abstention") or {}
+
+    vec_top1 = float(vec_hits[0]["score"]) if vec_hits else (
+        float(vec_abst["vectorTop1"]) if vec_abst.get("vectorTop1") is not None else None
+    )
+    # BM25 0 命中记为 0.0 而非 None，避免完全无关的负样本被静默踢出 AUC / 拒答率统计
+    if bm_hits:
+        bm_top1 = float(bm_hits[0]["score"])
+    elif bm_abst.get("bm25Top1") is not None:
+        bm_top1 = float(bm_abst["bm25Top1"])
+    else:
+        bm_top1 = 0.0
+
+    rrf_top1 = float(rrf_hits[0]["score"]) if rrf_hits else None
     ce = [float(h.get("score", 0.0)) for h in hits]
     top = hits[0] if hits else {}
     return {
-        "vectorTop1": vec[0] if vec else None,
-        "bm25Top1": bm[0] if bm else None,
-        "rrfTop1": rrf[0] if rrf else None,
+        "vectorTop1": vec_top1,
+        "bm25Top1": bm_top1,
+        "rrfTop1": rrf_top1,
         "ceTop1": ce[0] if ce else None,
         "ceMargin": (ce[0] - ce[1]) if len(ce) > 1 else None,
         "reranked": out.get("reranked"),
+        "abstained": bool((out.get("abstention") or {}).get("abstained", False)),
         "topId": top.get("id"),
         "topSnippet": (top.get("text") or "")[:60].replace("\n", " "),
     }
@@ -288,7 +303,14 @@ def main() -> int:
     neg_adj = [r for r in neg if r["category"] == "adjacent-tech"]
 
     def col(rows: list[dict], key: str) -> list[float]:
-        return [float(r[key]) for r in rows if r.get(key) is not None]
+        out_vals: list[float] = []
+        for r in rows:
+            val = r.get(key)
+            if val is None and key == "bm25Top1":
+                val = 0.0
+            if val is not None:
+                out_vals.append(float(val))
+        return out_vals
 
     analyses = {
         "ceTop1": analyse("ceTop1（cross-encoder 最高分）", col(pos, "ceTop1"), col(neg, "ceTop1")),

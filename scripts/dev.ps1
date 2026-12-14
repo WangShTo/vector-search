@@ -60,6 +60,14 @@ function Wait-Endpoint {
 
 function Save-Pids {
     param($ModelPid, $JavaPid)
+    # 只启动了一个服务时，另一个服务的 PID 必须从旧文件里保留下来。
+    # 直接写 null 会让 stop 找不到已经在跑的那个，留下占端口的孤儿进程。
+    $existing = $null
+    if (Test-Path $pidFile) {
+        try { $existing = Get-Content $pidFile -Raw | ConvertFrom-Json } catch { $existing = $null }
+    }
+    if (-not $ModelPid -and $existing -and $existing.model) { $ModelPid = $existing.model }
+    if (-not $JavaPid -and $existing -and $existing.java) { $JavaPid = $existing.java }
     @{ model = $ModelPid; java = $JavaPid } | ConvertTo-Json | Set-Content -Path $pidFile -Encoding UTF8
 }
 
@@ -97,6 +105,11 @@ function Stop-Services {
 function Start-Services {
     Write-Host "启动服务..."
 
+    # 这两个变量必须在分支外初始化为 $null：某个服务已在运行时不会创建进程对象，
+    # 后面不能再直接读 $pyProc.Id（StrictMode 下会直接报错，非严格模式拿到 null）。
+    $pyProc = $null
+    $javaProc = $null
+
     if (Test-Endpoint -Url "$modelUrl/health") {
         Write-Host "  Python 模型服务已在运行，跳过"
     } else {
@@ -126,7 +139,9 @@ function Start-Services {
         Write-Host "  日志: $javaOut"
     }
 
-    Save-Pids -ModelPid $pyProc.Id -JavaPid $javaProc.Id
+    $modelPid = if ($pyProc) { $pyProc.Id } else { $null }
+    $javaPid = if ($javaProc) { $javaProc.Id } else { $null }
+    Save-Pids -ModelPid $modelPid -JavaPid $javaPid
 
     Write-Host ""
     Write-Host "等待服务就绪（首次启动需下载模型，可能要几分钟）..."
@@ -140,6 +155,10 @@ function Start-Services {
         Write-Host "两个服务都已就绪：" -ForegroundColor Green
         Write-Host "  Java   $javaUrl/api/search"
         Write-Host "  Python $modelUrl/docs"
+    } else {
+        # 就绪失败必须让调用方（CI / 脚本 / 人）看到非零退出码，
+        # 否则「启动了」会变成一句无法验证的宣称。
+        exit 1
     }
 }
 
@@ -169,11 +188,13 @@ function Show-Status {
 function Invoke-Load {
     $python = Get-VenvPython
     & $python (Join-Path $PSScriptRoot 'load_corpus.py') --service $javaUrl
+    return $LASTEXITCODE
 }
 
 function Invoke-Smoke {
     $python = Get-VenvPython
     & $python (Join-Path $PSScriptRoot 'smoke_test.py')
+    return $LASTEXITCODE
 }
 
 function Invoke-Eval {
@@ -182,9 +203,10 @@ function Invoke-Eval {
     if (-not (Test-Path $queries)) {
         Write-Host "  评测集不存在，先构建：" -ForegroundColor Yellow
         Write-Host "    python eval/build_dataset.py --corpus-dir data/corpus --out data/eval"
-        return
+        return 1
     }
     & $python (Join-Path $RepoRoot 'eval\evaluate.py') --queries $queries --top-k 10 --out (Join-Path $RepoRoot 'bench\results')
+    return $LASTEXITCODE
 }
 
 switch ($Action) {
@@ -192,9 +214,9 @@ switch ($Action) {
     'stop'    { Stop-Services }
     'restart' { Stop-Services; Start-Sleep -Seconds 2; Start-Services }
     'status'  { Show-Status }
-    'load'    { Invoke-Load }
-    'smoke'   { Invoke-Smoke }
-    'eval'    { Invoke-Eval }
+    'load'    { $code = Invoke-Load; if ($null -eq $code) { $code = 0 }; if ($code -ne 0) { exit $code } }
+    'smoke'   { $code = Invoke-Smoke; if ($null -eq $code) { $code = 0 }; if ($code -ne 0) { exit $code } }
+    'eval'    { $code = Invoke-Eval; if ($null -eq $code) { $code = 0 }; if ($code -ne 0) { exit $code } }
     default {
         Write-Host "用法: .\scripts\dev.ps1 <动作>"
         Write-Host ""

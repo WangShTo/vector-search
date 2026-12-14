@@ -1,0 +1,3635 @@
+{
+  "setup": {
+    "service": "http://127.0.0.1:8080",
+    "positives": "eval/semantic-queries.jsonl",
+    "negatives": "data/eval/negatives.jsonl",
+    "positiveCount": 13,
+    "negativeCount": 50,
+    "note": "正样本取自已知项检索评测集（库里有答案）；负样本离线构造，分 off-domain / adjacent-tech 两档"
+  },
+  "analyses": {
+    "ceTop1": {
+      "signal": "ceTop1（cross-encoder 最高分）",
+      "positiveCount": 13,
+      "negativeCount": 50,
+      "auc": 0.8908,
+      "positiveMin": 0.0491,
+      "positiveP50": 0.735,
+      "positiveMax": 0.9799,
+      "negativeMin": 0.0001,
+      "negativeP50": 0.0866,
+      "negativeMax": 0.8134,
+      "overlap": true,
+      "best": {
+        "threshold": 0.323082,
+        "refusalRate": 0.78,
+        "falseRefusalRate": 0.0769,
+        "accuracy": 0.8095,
+        "youden": 0.7031
+      },
+      "curve": [
+        {
+          "threshold": 0.000118,
+          "refusalRate": 0.02,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2222
+        },
+        {
+          "threshold": 0.000145,
+          "refusalRate": 0.04,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2381
+        },
+        {
+          "threshold": 0.000304,
+          "refusalRate": 0.04,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2381
+        },
+        {
+          "threshold": 0.00043,
+          "refusalRate": 0.06,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.254
+        },
+        {
+          "threshold": 0.000764,
+          "refusalRate": 0.1,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2857
+        },
+        {
+          "threshold": 0.000994,
+          "refusalRate": 0.12,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3016
+        },
+        {
+          "threshold": 0.001288,
+          "refusalRate": 0.12,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3016
+        },
+        {
+          "threshold": 0.001475,
+          "refusalRate": 0.16,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3333
+        },
+        {
+          "threshold": 0.002779,
+          "refusalRate": 0.16,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3333
+        },
+        {
+          "threshold": 0.004443,
+          "refusalRate": 0.18,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3492
+        },
+        {
+          "threshold": 0.007848,
+          "refusalRate": 0.2,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3651
+        },
+        {
+          "threshold": 0.01073,
+          "refusalRate": 0.24,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3968
+        },
+        {
+          "threshold": 0.013637,
+          "refusalRate": 0.26,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4127
+        },
+        {
+          "threshold": 0.01471,
+          "refusalRate": 0.28,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4286
+        },
+        {
+          "threshold": 0.017383,
+          "refusalRate": 0.3,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4444
+        },
+        {
+          "threshold": 0.024846,
+          "refusalRate": 0.3,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4444
+        },
+        {
+          "threshold": 0.025391,
+          "refusalRate": 0.32,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4603
+        },
+        {
+          "threshold": 0.02583,
+          "refusalRate": 0.36,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4921
+        },
+        {
+          "threshold": 0.028338,
+          "refusalRate": 0.38,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.5079
+        },
+        {
+          "threshold": 0.031976,
+          "refusalRate": 0.4,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.5238
+        },
+        {
+          "threshold": 0.034457,
+          "refusalRate": 0.4,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.5238
+        },
+        {
+          "threshold": 0.03528,
+          "refusalRate": 0.42,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.5397
+        },
+        {
+          "threshold": 0.049052,
+          "refusalRate": 0.44,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.5556
+        },
+        {
+          "threshold": 0.051163,
+          "refusalRate": 0.44,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.5397
+        },
+        {
+          "threshold": 0.058794,
+          "refusalRate": 0.48,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.5714
+        },
+        {
+          "threshold": 0.076524,
+          "refusalRate": 0.48,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.5714
+        },
+        {
+          "threshold": 0.086574,
+          "refusalRate": 0.52,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.6032
+        },
+        {
+          "threshold": 0.104095,
+          "refusalRate": 0.54,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.619
+        },
+        {
+          "threshold": 0.127876,
+          "refusalRate": 0.56,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.6349
+        },
+        {
+          "threshold": 0.14246,
+          "refusalRate": 0.58,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.6508
+        },
+        {
+          "threshold": 0.167884,
+          "refusalRate": 0.58,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.6508
+        },
+        {
+          "threshold": 0.172078,
+          "refusalRate": 0.6,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.6667
+        },
+        {
+          "threshold": 0.183691,
+          "refusalRate": 0.62,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.6825
+        },
+        {
+          "threshold": 0.229165,
+          "refusalRate": 0.64,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.6984
+        },
+        {
+          "threshold": 0.241803,
+          "refusalRate": 0.68,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.7302
+        },
+        {
+          "threshold": 0.258053,
+          "refusalRate": 0.7,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.746
+        },
+        {
+          "threshold": 0.272298,
+          "refusalRate": 0.7,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.746
+        },
+        {
+          "threshold": 0.295163,
+          "refusalRate": 0.74,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.7778
+        },
+        {
+          "threshold": 0.302928,
+          "refusalRate": 0.76,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.7937
+        },
+        {
+          "threshold": 0.323082,
+          "refusalRate": 0.78,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.8095
+        },
+        {
+          "threshold": 0.339742,
+          "refusalRate": 0.78,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.8095
+        },
+        {
+          "threshold": 0.3767,
+          "refusalRate": 0.8,
+          "falseRefusalRate": 0.1538,
+          "accuracy": 0.8095
+        },
+        {
+          "threshold": 0.407826,
+          "refusalRate": 0.82,
+          "falseRefusalRate": 0.1538,
+          "accuracy": 0.8254
+        },
+        {
+          "threshold": 0.416469,
+          "refusalRate": 0.82,
+          "falseRefusalRate": 0.1538,
+          "accuracy": 0.8254
+        },
+        {
+          "threshold": 0.423917,
+          "refusalRate": 0.84,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.8254
+        },
+        {
+          "threshold": 0.455146,
+          "refusalRate": 0.84,
+          "falseRefusalRate": 0.3077,
+          "accuracy": 0.8095
+        },
+        {
+          "threshold": 0.512751,
+          "refusalRate": 0.84,
+          "falseRefusalRate": 0.3077,
+          "accuracy": 0.8095
+        },
+        {
+          "threshold": 0.549185,
+          "refusalRate": 0.86,
+          "falseRefusalRate": 0.3846,
+          "accuracy": 0.8095
+        },
+        {
+          "threshold": 0.554898,
+          "refusalRate": 0.88,
+          "falseRefusalRate": 0.3846,
+          "accuracy": 0.8254
+        },
+        {
+          "threshold": 0.560598,
+          "refusalRate": 0.88,
+          "falseRefusalRate": 0.4615,
+          "accuracy": 0.8095
+        },
+        {
+          "threshold": 0.586664,
+          "refusalRate": 0.9,
+          "falseRefusalRate": 0.4615,
+          "accuracy": 0.8254
+        },
+        {
+          "threshold": 0.636189,
+          "refusalRate": 0.9,
+          "falseRefusalRate": 0.4615,
+          "accuracy": 0.8254
+        },
+        {
+          "threshold": 0.642667,
+          "refusalRate": 0.92,
+          "falseRefusalRate": 0.4615,
+          "accuracy": 0.8413
+        },
+        {
+          "threshold": 0.668229,
+          "refusalRate": 0.94,
+          "falseRefusalRate": 0.4615,
+          "accuracy": 0.8571
+        },
+        {
+          "threshold": 0.735007,
+          "refusalRate": 0.96,
+          "falseRefusalRate": 0.4615,
+          "accuracy": 0.873
+        },
+        {
+          "threshold": 0.798815,
+          "refusalRate": 0.96,
+          "falseRefusalRate": 0.5385,
+          "accuracy": 0.8571
+        },
+        {
+          "threshold": 0.813362,
+          "refusalRate": 0.98,
+          "falseRefusalRate": 0.5385,
+          "accuracy": 0.873
+        },
+        {
+          "threshold": 0.904438,
+          "refusalRate": 1.0,
+          "falseRefusalRate": 0.6154,
+          "accuracy": 0.873
+        },
+        {
+          "threshold": 0.934624,
+          "refusalRate": 1.0,
+          "falseRefusalRate": 0.6923,
+          "accuracy": 0.8571
+        },
+        {
+          "threshold": 0.935526,
+          "refusalRate": 1.0,
+          "falseRefusalRate": 0.7692,
+          "accuracy": 0.8413
+        },
+        {
+          "threshold": 0.93798,
+          "refusalRate": 1.0,
+          "falseRefusalRate": 0.7692,
+          "accuracy": 0.8413
+        },
+        {
+          "threshold": 0.954538,
+          "refusalRate": 1.0,
+          "falseRefusalRate": 0.8462,
+          "accuracy": 0.8254
+        },
+        {
+          "threshold": 0.979941,
+          "refusalRate": 1.0,
+          "falseRefusalRate": 1.0,
+          "accuracy": 0.7937
+        }
+      ]
+    },
+    "vectorTop1": {
+      "signal": "vectorTop1（余弦）",
+      "positiveCount": 13,
+      "negativeCount": 50,
+      "auc": 0.9154,
+      "positiveMin": 0.5739,
+      "positiveP50": 0.6399,
+      "positiveMax": 0.6963,
+      "negativeMin": 0.3202,
+      "negativeP50": 0.52,
+      "negativeMax": 0.6431,
+      "overlap": true,
+      "best": {
+        "threshold": 0.573396,
+        "refusalRate": 0.7,
+        "falseRefusalRate": 0.0,
+        "accuracy": 0.7619,
+        "youden": 0.7
+      },
+      "curve": [
+        {
+          "threshold": 0.320158,
+          "refusalRate": 0.0,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2063
+        },
+        {
+          "threshold": 0.360041,
+          "refusalRate": 0.02,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2222
+        },
+        {
+          "threshold": 0.365514,
+          "refusalRate": 0.06,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.254
+        },
+        {
+          "threshold": 0.383021,
+          "refusalRate": 0.08,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2698
+        },
+        {
+          "threshold": 0.39534,
+          "refusalRate": 0.08,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2698
+        },
+        {
+          "threshold": 0.396179,
+          "refusalRate": 0.1,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2857
+        },
+        {
+          "threshold": 0.402531,
+          "refusalRate": 0.14,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3175
+        },
+        {
+          "threshold": 0.403593,
+          "refusalRate": 0.16,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3333
+        },
+        {
+          "threshold": 0.405076,
+          "refusalRate": 0.16,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3333
+        },
+        {
+          "threshold": 0.406181,
+          "refusalRate": 0.18,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3492
+        },
+        {
+          "threshold": 0.418811,
+          "refusalRate": 0.22,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.381
+        },
+        {
+          "threshold": 0.427677,
+          "refusalRate": 0.22,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.381
+        },
+        {
+          "threshold": 0.429861,
+          "refusalRate": 0.26,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4127
+        },
+        {
+          "threshold": 0.443321,
+          "refusalRate": 0.26,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4127
+        },
+        {
+          "threshold": 0.452443,
+          "refusalRate": 0.28,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4286
+        },
+        {
+          "threshold": 0.454221,
+          "refusalRate": 0.32,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4603
+        },
+        {
+          "threshold": 0.462847,
+          "refusalRate": 0.34,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4762
+        },
+        {
+          "threshold": 0.464875,
+          "refusalRate": 0.34,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4762
+        },
+        {
+          "threshold": 0.472245,
+          "refusalRate": 0.38,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.5079
+        },
+        {
+          "threshold": 0.477007,
+          "refusalRate": 0.4,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.5238
+        },
+        {
+          "threshold": 0.48718,
+          "refusalRate": 0.4,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.5238
+        },
+        {
+          "threshold": 0.493725,
+          "refusalRate": 0.44,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.5556
+        },
+        {
+          "threshold": 0.499843,
+          "refusalRate": 0.44,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.5556
+        },
+        {
+          "threshold": 0.507608,
+          "refusalRate": 0.46,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.5714
+        },
+        {
+          "threshold": 0.518927,
+          "refusalRate": 0.5,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.6032
+        },
+        {
+          "threshold": 0.520013,
+          "refusalRate": 0.52,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.619
+        },
+        {
+          "threshold": 0.525528,
+          "refusalRate": 0.54,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.6349
+        },
+        {
+          "threshold": 0.538982,
+          "refusalRate": 0.56,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.6508
+        },
+        {
+          "threshold": 0.547953,
+          "refusalRate": 0.58,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.6667
+        },
+        {
+          "threshold": 0.550383,
+          "refusalRate": 0.58,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.6667
+        },
+        {
+          "threshold": 0.553974,
+          "refusalRate": 0.62,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.6984
+        },
+        {
+          "threshold": 0.554819,
+          "refusalRate": 0.62,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.6984
+        },
+        {
+          "threshold": 0.563844,
+          "refusalRate": 0.64,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.7143
+        },
+        {
+          "threshold": 0.57081,
+          "refusalRate": 0.66,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.7302
+        },
+        {
+          "threshold": 0.572157,
+          "refusalRate": 0.68,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.746
+        },
+        {
+          "threshold": 0.573396,
+          "refusalRate": 0.7,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.7619
+        },
+        {
+          "threshold": 0.573925,
+          "refusalRate": 0.72,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.7619
+        },
+        {
+          "threshold": 0.579269,
+          "refusalRate": 0.72,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.7619
+        },
+        {
+          "threshold": 0.579434,
+          "refusalRate": 0.72,
+          "falseRefusalRate": 0.1538,
+          "accuracy": 0.746
+        },
+        {
+          "threshold": 0.582956,
+          "refusalRate": 0.74,
+          "falseRefusalRate": 0.1538,
+          "accuracy": 0.7619
+        },
+        {
+          "threshold": 0.59151,
+          "refusalRate": 0.78,
+          "falseRefusalRate": 0.1538,
+          "accuracy": 0.7937
+        },
+        {
+          "threshold": 0.595023,
+          "refusalRate": 0.8,
+          "falseRefusalRate": 0.1538,
+          "accuracy": 0.8095
+        },
+        {
+          "threshold": 0.599914,
+          "refusalRate": 0.8,
+          "falseRefusalRate": 0.1538,
+          "accuracy": 0.8095
+        },
+        {
+          "threshold": 0.606916,
+          "refusalRate": 0.82,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.8095
+        },
+        {
+          "threshold": 0.607194,
+          "refusalRate": 0.82,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.8095
+        },
+        {
+          "threshold": 0.615982,
+          "refusalRate": 0.86,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.8413
+        },
+        {
+          "threshold": 0.623472,
+          "refusalRate": 0.86,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.8413
+        },
+        {
+          "threshold": 0.625939,
+          "refusalRate": 0.88,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.8571
+        },
+        {
+          "threshold": 0.626796,
+          "refusalRate": 0.9,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.873
+        },
+        {
+          "threshold": 0.630146,
+          "refusalRate": 0.9,
+          "falseRefusalRate": 0.3077,
+          "accuracy": 0.8571
+        },
+        {
+          "threshold": 0.63054,
+          "refusalRate": 0.9,
+          "falseRefusalRate": 0.4615,
+          "accuracy": 0.8254
+        },
+        {
+          "threshold": 0.634274,
+          "refusalRate": 0.92,
+          "falseRefusalRate": 0.4615,
+          "accuracy": 0.8413
+        },
+        {
+          "threshold": 0.635952,
+          "refusalRate": 0.92,
+          "falseRefusalRate": 0.4615,
+          "accuracy": 0.8413
+        },
+        {
+          "threshold": 0.639879,
+          "refusalRate": 0.94,
+          "falseRefusalRate": 0.4615,
+          "accuracy": 0.8571
+        },
+        {
+          "threshold": 0.64064,
+          "refusalRate": 0.94,
+          "falseRefusalRate": 0.5385,
+          "accuracy": 0.8413
+        },
+        {
+          "threshold": 0.641962,
+          "refusalRate": 0.96,
+          "falseRefusalRate": 0.5385,
+          "accuracy": 0.8571
+        },
+        {
+          "threshold": 0.643064,
+          "refusalRate": 1.0,
+          "falseRefusalRate": 0.5385,
+          "accuracy": 0.8889
+        },
+        {
+          "threshold": 0.643302,
+          "refusalRate": 1.0,
+          "falseRefusalRate": 0.6154,
+          "accuracy": 0.873
+        },
+        {
+          "threshold": 0.648515,
+          "refusalRate": 1.0,
+          "falseRefusalRate": 0.6923,
+          "accuracy": 0.8571
+        },
+        {
+          "threshold": 0.654135,
+          "refusalRate": 1.0,
+          "falseRefusalRate": 0.6923,
+          "accuracy": 0.8571
+        },
+        {
+          "threshold": 0.661025,
+          "refusalRate": 1.0,
+          "falseRefusalRate": 0.7692,
+          "accuracy": 0.8413
+        },
+        {
+          "threshold": 0.669549,
+          "refusalRate": 1.0,
+          "falseRefusalRate": 0.9231,
+          "accuracy": 0.8095
+        },
+        {
+          "threshold": 0.696322,
+          "refusalRate": 1.0,
+          "falseRefusalRate": 1.0,
+          "accuracy": 0.7937
+        }
+      ]
+    },
+    "bm25Top1": {
+      "signal": "bm25Top1",
+      "positiveCount": 13,
+      "negativeCount": 48,
+      "auc": 0.9006,
+      "positiveMin": 8.053,
+      "positiveP50": 11.6938,
+      "positiveMax": 15.5172,
+      "negativeMin": 3.284,
+      "negativeP50": 6.2796,
+      "negativeMax": 16.5707,
+      "overlap": true,
+      "best": {
+        "threshold": 9.703351,
+        "refusalRate": 0.8125,
+        "falseRefusalRate": 0.0769,
+        "accuracy": 0.8361,
+        "youden": 0.7356
+      },
+      "curve": [
+        {
+          "threshold": 3.284024,
+          "refusalRate": 0.0,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2131
+        },
+        {
+          "threshold": 4.109073,
+          "refusalRate": 0.0625,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2623
+        },
+        {
+          "threshold": 4.575524,
+          "refusalRate": 0.0625,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2623
+        },
+        {
+          "threshold": 4.657154,
+          "refusalRate": 0.1042,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2951
+        },
+        {
+          "threshold": 4.670318,
+          "refusalRate": 0.1042,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2951
+        },
+        {
+          "threshold": 4.732465,
+          "refusalRate": 0.2292,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3934
+        },
+        {
+          "threshold": 4.863547,
+          "refusalRate": 0.25,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4098
+        },
+        {
+          "threshold": 5.03076,
+          "refusalRate": 0.2708,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4262
+        },
+        {
+          "threshold": 5.118754,
+          "refusalRate": 0.2917,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4426
+        },
+        {
+          "threshold": 5.160796,
+          "refusalRate": 0.3333,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4754
+        },
+        {
+          "threshold": 5.455015,
+          "refusalRate": 0.3333,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4754
+        },
+        {
+          "threshold": 5.503502,
+          "refusalRate": 0.3542,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4918
+        },
+        {
+          "threshold": 5.542551,
+          "refusalRate": 0.375,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.5082
+        },
+        {
+          "threshold": 5.745223,
+          "refusalRate": 0.4167,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.541
+        },
+        {
+          "threshold": 5.832249,
+          "refusalRate": 0.4167,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.541
+        },
+        {
+          "threshold": 5.835041,
+          "refusalRate": 0.4583,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.5738
+        },
+        {
+          "threshold": 5.863467,
+          "refusalRate": 0.4583,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.5738
+        },
+        {
+          "threshold": 6.051115,
+          "refusalRate": 0.4792,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.5902
+        },
+        {
+          "threshold": 6.279627,
+          "refusalRate": 0.5,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.6066
+        },
+        {
+          "threshold": 6.430468,
+          "refusalRate": 0.5208,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.623
+        },
+        {
+          "threshold": 6.481765,
+          "refusalRate": 0.5417,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.6393
+        },
+        {
+          "threshold": 6.821596,
+          "refusalRate": 0.5833,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.6721
+        },
+        {
+          "threshold": 6.921359,
+          "refusalRate": 0.6042,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.6885
+        },
+        {
+          "threshold": 6.935952,
+          "refusalRate": 0.6042,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.6885
+        },
+        {
+          "threshold": 7.035242,
+          "refusalRate": 0.625,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.7049
+        },
+        {
+          "threshold": 7.420901,
+          "refusalRate": 0.6458,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.7213
+        },
+        {
+          "threshold": 7.793924,
+          "refusalRate": 0.6875,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.7541
+        },
+        {
+          "threshold": 8.052977,
+          "refusalRate": 0.7083,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.7705
+        },
+        {
+          "threshold": 8.36333,
+          "refusalRate": 0.7083,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.7541
+        },
+        {
+          "threshold": 8.559903,
+          "refusalRate": 0.7292,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.7705
+        },
+        {
+          "threshold": 8.983814,
+          "refusalRate": 0.75,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.7869
+        },
+        {
+          "threshold": 9.020739,
+          "refusalRate": 0.7708,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.8033
+        },
+        {
+          "threshold": 9.086485,
+          "refusalRate": 0.7917,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.8197
+        },
+        {
+          "threshold": 9.703351,
+          "refusalRate": 0.8125,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.8361
+        },
+        {
+          "threshold": 9.841764,
+          "refusalRate": 0.8125,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.8033
+        },
+        {
+          "threshold": 9.976831,
+          "refusalRate": 0.8333,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.8197
+        },
+        {
+          "threshold": 9.979712,
+          "refusalRate": 0.8333,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.8197
+        },
+        {
+          "threshold": 10.413952,
+          "refusalRate": 0.8333,
+          "falseRefusalRate": 0.3077,
+          "accuracy": 0.8033
+        },
+        {
+          "threshold": 10.508992,
+          "refusalRate": 0.875,
+          "falseRefusalRate": 0.3077,
+          "accuracy": 0.8361
+        },
+        {
+          "threshold": 10.574672,
+          "refusalRate": 0.8958,
+          "falseRefusalRate": 0.3077,
+          "accuracy": 0.8525
+        },
+        {
+          "threshold": 10.82468,
+          "refusalRate": 0.8958,
+          "falseRefusalRate": 0.3846,
+          "accuracy": 0.8361
+        },
+        {
+          "threshold": 11.087527,
+          "refusalRate": 0.9167,
+          "falseRefusalRate": 0.3846,
+          "accuracy": 0.8525
+        },
+        {
+          "threshold": 11.588961,
+          "refusalRate": 0.9375,
+          "falseRefusalRate": 0.3846,
+          "accuracy": 0.8689
+        },
+        {
+          "threshold": 11.693811,
+          "refusalRate": 0.9375,
+          "falseRefusalRate": 0.4615,
+          "accuracy": 0.8525
+        },
+        {
+          "threshold": 11.895287,
+          "refusalRate": 0.9375,
+          "falseRefusalRate": 0.5385,
+          "accuracy": 0.8361
+        },
+        {
+          "threshold": 11.941972,
+          "refusalRate": 0.9583,
+          "falseRefusalRate": 0.5385,
+          "accuracy": 0.8525
+        },
+        {
+          "threshold": 12.264985,
+          "refusalRate": 0.9583,
+          "falseRefusalRate": 0.6154,
+          "accuracy": 0.8361
+        },
+        {
+          "threshold": 12.384005,
+          "refusalRate": 0.9583,
+          "falseRefusalRate": 0.6923,
+          "accuracy": 0.8197
+        },
+        {
+          "threshold": 12.919004,
+          "refusalRate": 0.9583,
+          "falseRefusalRate": 0.8462,
+          "accuracy": 0.7869
+        },
+        {
+          "threshold": 14.841702,
+          "refusalRate": 0.9583,
+          "falseRefusalRate": 0.8462,
+          "accuracy": 0.7869
+        },
+        {
+          "threshold": 15.358372,
+          "refusalRate": 0.9583,
+          "falseRefusalRate": 0.9231,
+          "accuracy": 0.7705
+        },
+        {
+          "threshold": 15.517173,
+          "refusalRate": 0.9792,
+          "falseRefusalRate": 0.9231,
+          "accuracy": 0.7869
+        },
+        {
+          "threshold": 16.570692,
+          "refusalRate": 0.9792,
+          "falseRefusalRate": 1.0,
+          "accuracy": 0.7705
+        }
+      ]
+    },
+    "rrfTop1": {
+      "signal": "rrfTop1（RRF 融合分）",
+      "positiveCount": 13,
+      "negativeCount": 50,
+      "auc": 0.7754,
+      "positiveMin": 0.0285,
+      "positiveP50": 0.032,
+      "positiveMax": 0.0328,
+      "negativeMin": 0.0164,
+      "negativeP50": 0.0299,
+      "negativeMax": 0.0328,
+      "overlap": true,
+      "best": {
+        "threshold": 0.030331,
+        "refusalRate": 0.54,
+        "falseRefusalRate": 0.0769,
+        "accuracy": 0.619,
+        "youden": 0.4631
+      },
+      "curve": [
+        {
+          "threshold": 0.016393,
+          "refusalRate": 0.0,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2063
+        },
+        {
+          "threshold": 0.025482,
+          "refusalRate": 0.16,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3333
+        },
+        {
+          "threshold": 0.025649,
+          "refusalRate": 0.16,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3333
+        },
+        {
+          "threshold": 0.02632,
+          "refusalRate": 0.18,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3492
+        },
+        {
+          "threshold": 0.026621,
+          "refusalRate": 0.22,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.381
+        },
+        {
+          "threshold": 0.027013,
+          "refusalRate": 0.24,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3968
+        },
+        {
+          "threshold": 0.027505,
+          "refusalRate": 0.26,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4127
+        },
+        {
+          "threshold": 0.028125,
+          "refusalRate": 0.26,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4127
+        },
+        {
+          "threshold": 0.028219,
+          "refusalRate": 0.28,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4286
+        },
+        {
+          "threshold": 0.02837,
+          "refusalRate": 0.3,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4444
+        },
+        {
+          "threshold": 0.028543,
+          "refusalRate": 0.32,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.4444
+        },
+        {
+          "threshold": 0.028694,
+          "refusalRate": 0.34,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.4603
+        },
+        {
+          "threshold": 0.028898,
+          "refusalRate": 0.34,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.4603
+        },
+        {
+          "threshold": 0.02904,
+          "refusalRate": 0.36,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.4762
+        },
+        {
+          "threshold": 0.029116,
+          "refusalRate": 0.38,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.4921
+        },
+        {
+          "threshold": 0.029287,
+          "refusalRate": 0.42,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.5238
+        },
+        {
+          "threshold": 0.029418,
+          "refusalRate": 0.42,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.5238
+        },
+        {
+          "threshold": 0.029469,
+          "refusalRate": 0.44,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.5397
+        },
+        {
+          "threshold": 0.02971,
+          "refusalRate": 0.48,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.5714
+        },
+        {
+          "threshold": 0.029727,
+          "refusalRate": 0.5,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.5873
+        },
+        {
+          "threshold": 0.029857,
+          "refusalRate": 0.5,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.5873
+        },
+        {
+          "threshold": 0.030331,
+          "refusalRate": 0.54,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.619
+        },
+        {
+          "threshold": 0.030366,
+          "refusalRate": 0.56,
+          "falseRefusalRate": 0.1538,
+          "accuracy": 0.619
+        },
+        {
+          "threshold": 0.030415,
+          "refusalRate": 0.58,
+          "falseRefusalRate": 0.1538,
+          "accuracy": 0.6349
+        },
+        {
+          "threshold": 0.030478,
+          "refusalRate": 0.58,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.619
+        },
+        {
+          "threshold": 0.030579,
+          "refusalRate": 0.6,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.6349
+        },
+        {
+          "threshold": 0.030622,
+          "refusalRate": 0.62,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.6508
+        },
+        {
+          "threshold": 0.030769,
+          "refusalRate": 0.62,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.6508
+        },
+        {
+          "threshold": 0.030886,
+          "refusalRate": 0.64,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.6667
+        },
+        {
+          "threshold": 0.03101,
+          "refusalRate": 0.7,
+          "falseRefusalRate": 0.3077,
+          "accuracy": 0.6984
+        },
+        {
+          "threshold": 0.03125,
+          "refusalRate": 0.7,
+          "falseRefusalRate": 0.3077,
+          "accuracy": 0.6984
+        },
+        {
+          "threshold": 0.031258,
+          "refusalRate": 0.74,
+          "falseRefusalRate": 0.3077,
+          "accuracy": 0.7302
+        },
+        {
+          "threshold": 0.031754,
+          "refusalRate": 0.74,
+          "falseRefusalRate": 0.3077,
+          "accuracy": 0.7302
+        },
+        {
+          "threshold": 0.031778,
+          "refusalRate": 0.78,
+          "falseRefusalRate": 0.3846,
+          "accuracy": 0.746
+        },
+        {
+          "threshold": 0.032002,
+          "refusalRate": 0.8,
+          "falseRefusalRate": 0.3846,
+          "accuracy": 0.7619
+        },
+        {
+          "threshold": 0.032018,
+          "refusalRate": 0.82,
+          "falseRefusalRate": 0.5385,
+          "accuracy": 0.746
+        },
+        {
+          "threshold": 0.032258,
+          "refusalRate": 0.86,
+          "falseRefusalRate": 0.5385,
+          "accuracy": 0.7778
+        },
+        {
+          "threshold": 0.032522,
+          "refusalRate": 0.86,
+          "falseRefusalRate": 0.6154,
+          "accuracy": 0.7619
+        },
+        {
+          "threshold": 0.032787,
+          "refusalRate": 1.0,
+          "falseRefusalRate": 1.0,
+          "accuracy": 0.7937
+        }
+      ]
+    },
+    "ceMargin": {
+      "signal": "ceMargin（top1−top2）",
+      "positiveCount": 13,
+      "negativeCount": 50,
+      "auc": 0.7769,
+      "positiveMin": 0.0073,
+      "positiveP50": 0.1829,
+      "positiveMax": 0.7813,
+      "negativeMin": 0.0,
+      "negativeP50": 0.0385,
+      "negativeMax": 0.5542,
+      "overlap": true,
+      "best": {
+        "threshold": 0.155841,
+        "refusalRate": 0.8,
+        "falseRefusalRate": 0.2308,
+        "accuracy": 0.7937,
+        "youden": 0.5692
+      },
+      "curve": [
+        {
+          "threshold": 2.3e-05,
+          "refusalRate": 0.02,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2222
+        },
+        {
+          "threshold": 7e-05,
+          "refusalRate": 0.04,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2381
+        },
+        {
+          "threshold": 0.000107,
+          "refusalRate": 0.04,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2381
+        },
+        {
+          "threshold": 0.00031,
+          "refusalRate": 0.08,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2698
+        },
+        {
+          "threshold": 0.000393,
+          "refusalRate": 0.1,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.2857
+        },
+        {
+          "threshold": 0.000691,
+          "refusalRate": 0.12,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3016
+        },
+        {
+          "threshold": 0.000807,
+          "refusalRate": 0.12,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3016
+        },
+        {
+          "threshold": 0.001438,
+          "refusalRate": 0.16,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3333
+        },
+        {
+          "threshold": 0.001884,
+          "refusalRate": 0.16,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3333
+        },
+        {
+          "threshold": 0.003341,
+          "refusalRate": 0.18,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3492
+        },
+        {
+          "threshold": 0.003381,
+          "refusalRate": 0.22,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.381
+        },
+        {
+          "threshold": 0.00423,
+          "refusalRate": 0.24,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.3968
+        },
+        {
+          "threshold": 0.006293,
+          "refusalRate": 0.26,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4127
+        },
+        {
+          "threshold": 0.007309,
+          "refusalRate": 0.26,
+          "falseRefusalRate": 0.0,
+          "accuracy": 0.4127
+        },
+        {
+          "threshold": 0.007477,
+          "refusalRate": 0.28,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.4127
+        },
+        {
+          "threshold": 0.008196,
+          "refusalRate": 0.28,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.4127
+        },
+        {
+          "threshold": 0.008844,
+          "refusalRate": 0.32,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.4444
+        },
+        {
+          "threshold": 0.012022,
+          "refusalRate": 0.32,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.4444
+        },
+        {
+          "threshold": 0.01268,
+          "refusalRate": 0.34,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.4603
+        },
+        {
+          "threshold": 0.014599,
+          "refusalRate": 0.38,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.4921
+        },
+        {
+          "threshold": 0.01528,
+          "refusalRate": 0.4,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.5079
+        },
+        {
+          "threshold": 0.021693,
+          "refusalRate": 0.4,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.5079
+        },
+        {
+          "threshold": 0.022388,
+          "refusalRate": 0.44,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.5397
+        },
+        {
+          "threshold": 0.023325,
+          "refusalRate": 0.46,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.5556
+        },
+        {
+          "threshold": 0.025953,
+          "refusalRate": 0.46,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.5556
+        },
+        {
+          "threshold": 0.025958,
+          "refusalRate": 0.46,
+          "falseRefusalRate": 0.1538,
+          "accuracy": 0.5397
+        },
+        {
+          "threshold": 0.029819,
+          "refusalRate": 0.5,
+          "falseRefusalRate": 0.1538,
+          "accuracy": 0.5714
+        },
+        {
+          "threshold": 0.035924,
+          "refusalRate": 0.5,
+          "falseRefusalRate": 0.1538,
+          "accuracy": 0.5714
+        },
+        {
+          "threshold": 0.038541,
+          "refusalRate": 0.5,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.5556
+        },
+        {
+          "threshold": 0.050675,
+          "refusalRate": 0.52,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.5714
+        },
+        {
+          "threshold": 0.051101,
+          "refusalRate": 0.56,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.6032
+        },
+        {
+          "threshold": 0.058659,
+          "refusalRate": 0.58,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.619
+        },
+        {
+          "threshold": 0.069685,
+          "refusalRate": 0.58,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.619
+        },
+        {
+          "threshold": 0.083461,
+          "refusalRate": 0.6,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.6349
+        },
+        {
+          "threshold": 0.088693,
+          "refusalRate": 0.62,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.6508
+        },
+        {
+          "threshold": 0.089589,
+          "refusalRate": 0.64,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.6667
+        },
+        {
+          "threshold": 0.090143,
+          "refusalRate": 0.66,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.6825
+        },
+        {
+          "threshold": 0.100572,
+          "refusalRate": 0.7,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.7143
+        },
+        {
+          "threshold": 0.102682,
+          "refusalRate": 0.7,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.7143
+        },
+        {
+          "threshold": 0.107998,
+          "refusalRate": 0.72,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.7302
+        },
+        {
+          "threshold": 0.128832,
+          "refusalRate": 0.76,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.7619
+        },
+        {
+          "threshold": 0.134051,
+          "refusalRate": 0.78,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.7778
+        },
+        {
+          "threshold": 0.148548,
+          "refusalRate": 0.8,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.7937
+        },
+        {
+          "threshold": 0.155841,
+          "refusalRate": 0.8,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.7937
+        },
+        {
+          "threshold": 0.156668,
+          "refusalRate": 0.8,
+          "falseRefusalRate": 0.3077,
+          "accuracy": 0.7778
+        },
+        {
+          "threshold": 0.15695,
+          "refusalRate": 0.82,
+          "falseRefusalRate": 0.3846,
+          "accuracy": 0.7778
+        },
+        {
+          "threshold": 0.166467,
+          "refusalRate": 0.82,
+          "falseRefusalRate": 0.4615,
+          "accuracy": 0.7619
+        },
+        {
+          "threshold": 0.18289,
+          "refusalRate": 0.82,
+          "falseRefusalRate": 0.4615,
+          "accuracy": 0.7619
+        },
+        {
+          "threshold": 0.195549,
+          "refusalRate": 0.82,
+          "falseRefusalRate": 0.5385,
+          "accuracy": 0.746
+        },
+        {
+          "threshold": 0.217592,
+          "refusalRate": 0.84,
+          "falseRefusalRate": 0.6154,
+          "accuracy": 0.746
+        },
+        {
+          "threshold": 0.222188,
+          "refusalRate": 0.84,
+          "falseRefusalRate": 0.6154,
+          "accuracy": 0.746
+        },
+        {
+          "threshold": 0.224997,
+          "refusalRate": 0.86,
+          "falseRefusalRate": 0.6154,
+          "accuracy": 0.7619
+        },
+        {
+          "threshold": 0.234595,
+          "refusalRate": 0.9,
+          "falseRefusalRate": 0.6154,
+          "accuracy": 0.7937
+        },
+        {
+          "threshold": 0.254446,
+          "refusalRate": 0.9,
+          "falseRefusalRate": 0.6154,
+          "accuracy": 0.7937
+        },
+        {
+          "threshold": 0.27567,
+          "refusalRate": 0.92,
+          "falseRefusalRate": 0.6923,
+          "accuracy": 0.7937
+        },
+        {
+          "threshold": 0.284599,
+          "refusalRate": 0.94,
+          "falseRefusalRate": 0.6923,
+          "accuracy": 0.8095
+        },
+        {
+          "threshold": 0.290687,
+          "refusalRate": 0.94,
+          "falseRefusalRate": 0.7692,
+          "accuracy": 0.7937
+        },
+        {
+          "threshold": 0.301368,
+          "refusalRate": 0.94,
+          "falseRefusalRate": 0.7692,
+          "accuracy": 0.7937
+        },
+        {
+          "threshold": 0.375684,
+          "refusalRate": 0.94,
+          "falseRefusalRate": 0.8462,
+          "accuracy": 0.7778
+        },
+        {
+          "threshold": 0.546344,
+          "refusalRate": 0.98,
+          "falseRefusalRate": 0.8462,
+          "accuracy": 0.8095
+        },
+        {
+          "threshold": 0.554186,
+          "refusalRate": 0.98,
+          "falseRefusalRate": 0.8462,
+          "accuracy": 0.8095
+        },
+        {
+          "threshold": 0.691914,
+          "refusalRate": 1.0,
+          "falseRefusalRate": 0.9231,
+          "accuracy": 0.8095
+        },
+        {
+          "threshold": 0.781255,
+          "refusalRate": 1.0,
+          "falseRefusalRate": 1.0,
+          "accuracy": 0.7937
+        }
+      ]
+    }
+  },
+  "byDifficulty": {
+    "ceTop1": {
+      "off-domain": {
+        "signal": "ceTop1",
+        "positiveCount": 13,
+        "negativeCount": 25,
+        "auc": 0.9046,
+        "positiveMin": 0.0491,
+        "positiveP50": 0.735,
+        "positiveMax": 0.9799,
+        "negativeMin": 0.0001,
+        "negativeP50": 0.0147,
+        "negativeMax": 0.8134,
+        "overlap": true,
+        "best": {
+          "threshold": 0.323082,
+          "refusalRate": 0.8,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.8421,
+          "youden": 0.7231
+        },
+        "curve": [
+          {
+            "threshold": 0.000118,
+            "refusalRate": 0.04,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.3684
+          },
+          {
+            "threshold": 0.000145,
+            "refusalRate": 0.08,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.3947
+          },
+          {
+            "threshold": 0.000304,
+            "refusalRate": 0.08,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.3947
+          },
+          {
+            "threshold": 0.00043,
+            "refusalRate": 0.12,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.4211
+          },
+          {
+            "threshold": 0.000764,
+            "refusalRate": 0.2,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.4737
+          },
+          {
+            "threshold": 0.000994,
+            "refusalRate": 0.24,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.5
+          },
+          {
+            "threshold": 0.001288,
+            "refusalRate": 0.24,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.5
+          },
+          {
+            "threshold": 0.001475,
+            "refusalRate": 0.32,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.5526
+          },
+          {
+            "threshold": 0.002779,
+            "refusalRate": 0.32,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.5526
+          },
+          {
+            "threshold": 0.004443,
+            "refusalRate": 0.36,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.5789
+          },
+          {
+            "threshold": 0.007848,
+            "refusalRate": 0.4,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.6053
+          },
+          {
+            "threshold": 0.013637,
+            "refusalRate": 0.48,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.6579
+          },
+          {
+            "threshold": 0.01471,
+            "refusalRate": 0.52,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.6842
+          },
+          {
+            "threshold": 0.02583,
+            "refusalRate": 0.56,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.7105
+          },
+          {
+            "threshold": 0.034457,
+            "refusalRate": 0.56,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.7105
+          },
+          {
+            "threshold": 0.03528,
+            "refusalRate": 0.6,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.7368
+          },
+          {
+            "threshold": 0.049052,
+            "refusalRate": 0.64,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.058794,
+            "refusalRate": 0.68,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.086574,
+            "refusalRate": 0.72,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.258053,
+            "refusalRate": 0.76,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.8158
+          },
+          {
+            "threshold": 0.323082,
+            "refusalRate": 0.8,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.8421
+          },
+          {
+            "threshold": 0.339742,
+            "refusalRate": 0.8,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.8421
+          },
+          {
+            "threshold": 0.3767,
+            "refusalRate": 0.84,
+            "falseRefusalRate": 0.1538,
+            "accuracy": 0.8421
+          },
+          {
+            "threshold": 0.416469,
+            "refusalRate": 0.84,
+            "falseRefusalRate": 0.1538,
+            "accuracy": 0.8421
+          },
+          {
+            "threshold": 0.455146,
+            "refusalRate": 0.84,
+            "falseRefusalRate": 0.3077,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.549185,
+            "refusalRate": 0.84,
+            "falseRefusalRate": 0.3846,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.554898,
+            "refusalRate": 0.88,
+            "falseRefusalRate": 0.3846,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.560598,
+            "refusalRate": 0.88,
+            "falseRefusalRate": 0.4615,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.586664,
+            "refusalRate": 0.92,
+            "falseRefusalRate": 0.4615,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.735007,
+            "refusalRate": 0.92,
+            "falseRefusalRate": 0.4615,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.798815,
+            "refusalRate": 0.92,
+            "falseRefusalRate": 0.5385,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.813362,
+            "refusalRate": 0.96,
+            "falseRefusalRate": 0.5385,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.904438,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.6154,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.934624,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.6923,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.935526,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.7692,
+            "accuracy": 0.7368
+          },
+          {
+            "threshold": 0.93798,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.7692,
+            "accuracy": 0.7368
+          },
+          {
+            "threshold": 0.954538,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.8462,
+            "accuracy": 0.7105
+          },
+          {
+            "threshold": 0.979941,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 1.0,
+            "accuracy": 0.6579
+          }
+        ]
+      },
+      "adjacent-tech": {
+        "signal": "ceTop1",
+        "positiveCount": 13,
+        "negativeCount": 25,
+        "auc": 0.8769,
+        "positiveMin": 0.0491,
+        "positiveP50": 0.735,
+        "positiveMax": 0.9799,
+        "negativeMin": 0.0107,
+        "negativeP50": 0.1721,
+        "negativeMax": 0.6682,
+        "overlap": true,
+        "best": {
+          "threshold": 0.302928,
+          "refusalRate": 0.76,
+          "falseRefusalRate": 0.0769,
+          "accuracy": 0.8158,
+          "youden": 0.6831
+        },
+        "curve": [
+          {
+            "threshold": 0.01073,
+            "refusalRate": 0.04,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.3684
+          },
+          {
+            "threshold": 0.017383,
+            "refusalRate": 0.08,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.3947
+          },
+          {
+            "threshold": 0.024846,
+            "refusalRate": 0.08,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.3947
+          },
+          {
+            "threshold": 0.025391,
+            "refusalRate": 0.12,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.4211
+          },
+          {
+            "threshold": 0.028338,
+            "refusalRate": 0.2,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.4737
+          },
+          {
+            "threshold": 0.031976,
+            "refusalRate": 0.24,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.5
+          },
+          {
+            "threshold": 0.049052,
+            "refusalRate": 0.24,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.5
+          },
+          {
+            "threshold": 0.051163,
+            "refusalRate": 0.24,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.4737
+          },
+          {
+            "threshold": 0.076524,
+            "refusalRate": 0.28,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.5
+          },
+          {
+            "threshold": 0.104095,
+            "refusalRate": 0.36,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.5526
+          },
+          {
+            "threshold": 0.127876,
+            "refusalRate": 0.4,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.5789
+          },
+          {
+            "threshold": 0.14246,
+            "refusalRate": 0.44,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.6053
+          },
+          {
+            "threshold": 0.167884,
+            "refusalRate": 0.44,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.6053
+          },
+          {
+            "threshold": 0.172078,
+            "refusalRate": 0.48,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.6316
+          },
+          {
+            "threshold": 0.183691,
+            "refusalRate": 0.52,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.6579
+          },
+          {
+            "threshold": 0.229165,
+            "refusalRate": 0.56,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.6842
+          },
+          {
+            "threshold": 0.241803,
+            "refusalRate": 0.64,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.7368
+          },
+          {
+            "threshold": 0.272298,
+            "refusalRate": 0.64,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.7368
+          },
+          {
+            "threshold": 0.295163,
+            "refusalRate": 0.72,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.302928,
+            "refusalRate": 0.76,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.8158
+          },
+          {
+            "threshold": 0.339742,
+            "refusalRate": 0.76,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.8158
+          },
+          {
+            "threshold": 0.407826,
+            "refusalRate": 0.8,
+            "falseRefusalRate": 0.1538,
+            "accuracy": 0.8158
+          },
+          {
+            "threshold": 0.416469,
+            "refusalRate": 0.8,
+            "falseRefusalRate": 0.1538,
+            "accuracy": 0.8158
+          },
+          {
+            "threshold": 0.423917,
+            "refusalRate": 0.84,
+            "falseRefusalRate": 0.2308,
+            "accuracy": 0.8158
+          },
+          {
+            "threshold": 0.455146,
+            "refusalRate": 0.84,
+            "falseRefusalRate": 0.3077,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.512751,
+            "refusalRate": 0.84,
+            "falseRefusalRate": 0.3077,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.549185,
+            "refusalRate": 0.88,
+            "falseRefusalRate": 0.3846,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.560598,
+            "refusalRate": 0.88,
+            "falseRefusalRate": 0.4615,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.636189,
+            "refusalRate": 0.88,
+            "falseRefusalRate": 0.4615,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.642667,
+            "refusalRate": 0.92,
+            "falseRefusalRate": 0.4615,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.668229,
+            "refusalRate": 0.96,
+            "falseRefusalRate": 0.4615,
+            "accuracy": 0.8158
+          },
+          {
+            "threshold": 0.735007,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.4615,
+            "accuracy": 0.8421
+          },
+          {
+            "threshold": 0.904438,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.6154,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.934624,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.6923,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.935526,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.7692,
+            "accuracy": 0.7368
+          },
+          {
+            "threshold": 0.93798,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.7692,
+            "accuracy": 0.7368
+          },
+          {
+            "threshold": 0.954538,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.8462,
+            "accuracy": 0.7105
+          },
+          {
+            "threshold": 0.979941,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 1.0,
+            "accuracy": 0.6579
+          }
+        ]
+      }
+    },
+    "vectorTop1": {
+      "off-domain": {
+        "signal": "vectorTop1",
+        "positiveCount": 13,
+        "negativeCount": 25,
+        "auc": 1.0,
+        "positiveMin": 0.5739,
+        "positiveP50": 0.6399,
+        "positiveMax": 0.6963,
+        "negativeMin": 0.3202,
+        "negativeP50": 0.4299,
+        "negativeMax": 0.554,
+        "overlap": false,
+        "best": {
+          "threshold": 0.553974,
+          "refusalRate": 1.0,
+          "falseRefusalRate": 0.0,
+          "accuracy": 1.0,
+          "youden": 1.0
+        },
+        "curve": [
+          {
+            "threshold": 0.320158,
+            "refusalRate": 0.0,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.3421
+          },
+          {
+            "threshold": 0.360041,
+            "refusalRate": 0.04,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.3684
+          },
+          {
+            "threshold": 0.365514,
+            "refusalRate": 0.12,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.4211
+          },
+          {
+            "threshold": 0.383021,
+            "refusalRate": 0.16,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.4474
+          },
+          {
+            "threshold": 0.39534,
+            "refusalRate": 0.16,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.4474
+          },
+          {
+            "threshold": 0.396179,
+            "refusalRate": 0.2,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.4737
+          },
+          {
+            "threshold": 0.402531,
+            "refusalRate": 0.28,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.5263
+          },
+          {
+            "threshold": 0.403593,
+            "refusalRate": 0.32,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.5526
+          },
+          {
+            "threshold": 0.405076,
+            "refusalRate": 0.32,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.5526
+          },
+          {
+            "threshold": 0.406181,
+            "refusalRate": 0.36,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.5789
+          },
+          {
+            "threshold": 0.418811,
+            "refusalRate": 0.44,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.6316
+          },
+          {
+            "threshold": 0.427677,
+            "refusalRate": 0.44,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.6316
+          },
+          {
+            "threshold": 0.429861,
+            "refusalRate": 0.52,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.6842
+          },
+          {
+            "threshold": 0.443321,
+            "refusalRate": 0.52,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.6842
+          },
+          {
+            "threshold": 0.452443,
+            "refusalRate": 0.56,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.7105
+          },
+          {
+            "threshold": 0.454221,
+            "refusalRate": 0.64,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.462847,
+            "refusalRate": 0.68,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.464875,
+            "refusalRate": 0.68,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.472245,
+            "refusalRate": 0.76,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.8421
+          },
+          {
+            "threshold": 0.48718,
+            "refusalRate": 0.76,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.8421
+          },
+          {
+            "threshold": 0.493725,
+            "refusalRate": 0.84,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.8947
+          },
+          {
+            "threshold": 0.499843,
+            "refusalRate": 0.84,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.8947
+          },
+          {
+            "threshold": 0.507608,
+            "refusalRate": 0.88,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.9211
+          },
+          {
+            "threshold": 0.538982,
+            "refusalRate": 0.96,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.9737
+          },
+          {
+            "threshold": 0.553974,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.0,
+            "accuracy": 1.0
+          },
+          {
+            "threshold": 0.573925,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.9737
+          },
+          {
+            "threshold": 0.579269,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.9737
+          },
+          {
+            "threshold": 0.606916,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.2308,
+            "accuracy": 0.9211
+          },
+          {
+            "threshold": 0.626796,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.2308,
+            "accuracy": 0.9211
+          },
+          {
+            "threshold": 0.630146,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.3077,
+            "accuracy": 0.8947
+          },
+          {
+            "threshold": 0.63054,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.4615,
+            "accuracy": 0.8421
+          },
+          {
+            "threshold": 0.639879,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.4615,
+            "accuracy": 0.8421
+          },
+          {
+            "threshold": 0.643302,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.6154,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.648515,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.6923,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.654135,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.6923,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.661025,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.7692,
+            "accuracy": 0.7368
+          },
+          {
+            "threshold": 0.669549,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.9231,
+            "accuracy": 0.6842
+          },
+          {
+            "threshold": 0.696322,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 1.0,
+            "accuracy": 0.6579
+          }
+        ]
+      },
+      "adjacent-tech": {
+        "signal": "vectorTop1",
+        "positiveCount": 13,
+        "negativeCount": 25,
+        "auc": 0.8308,
+        "positiveMin": 0.5739,
+        "positiveP50": 0.6399,
+        "positiveMax": 0.6963,
+        "negativeMin": 0.477,
+        "negativeP50": 0.583,
+        "negativeMax": 0.6431,
+        "overlap": true,
+        "best": {
+          "threshold": 0.626796,
+          "refusalRate": 0.8,
+          "falseRefusalRate": 0.2308,
+          "accuracy": 0.7895,
+          "youden": 0.5692
+        },
+        "curve": [
+          {
+            "threshold": 0.477007,
+            "refusalRate": 0.04,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.3684
+          },
+          {
+            "threshold": 0.518927,
+            "refusalRate": 0.08,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.3947
+          },
+          {
+            "threshold": 0.520013,
+            "refusalRate": 0.12,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.4211
+          },
+          {
+            "threshold": 0.525528,
+            "refusalRate": 0.16,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.4474
+          },
+          {
+            "threshold": 0.547953,
+            "refusalRate": 0.2,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.4737
+          },
+          {
+            "threshold": 0.550383,
+            "refusalRate": 0.2,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.4737
+          },
+          {
+            "threshold": 0.554819,
+            "refusalRate": 0.24,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.5
+          },
+          {
+            "threshold": 0.563844,
+            "refusalRate": 0.28,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.5263
+          },
+          {
+            "threshold": 0.57081,
+            "refusalRate": 0.32,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.5526
+          },
+          {
+            "threshold": 0.572157,
+            "refusalRate": 0.36,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.5789
+          },
+          {
+            "threshold": 0.573396,
+            "refusalRate": 0.4,
+            "falseRefusalRate": 0.0,
+            "accuracy": 0.6053
+          },
+          {
+            "threshold": 0.573925,
+            "refusalRate": 0.44,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.6053
+          },
+          {
+            "threshold": 0.579269,
+            "refusalRate": 0.44,
+            "falseRefusalRate": 0.0769,
+            "accuracy": 0.6053
+          },
+          {
+            "threshold": 0.579434,
+            "refusalRate": 0.44,
+            "falseRefusalRate": 0.1538,
+            "accuracy": 0.5789
+          },
+          {
+            "threshold": 0.582956,
+            "refusalRate": 0.48,
+            "falseRefusalRate": 0.1538,
+            "accuracy": 0.6053
+          },
+          {
+            "threshold": 0.59151,
+            "refusalRate": 0.56,
+            "falseRefusalRate": 0.1538,
+            "accuracy": 0.6579
+          },
+          {
+            "threshold": 0.595023,
+            "refusalRate": 0.6,
+            "falseRefusalRate": 0.1538,
+            "accuracy": 0.6842
+          },
+          {
+            "threshold": 0.599914,
+            "refusalRate": 0.6,
+            "falseRefusalRate": 0.1538,
+            "accuracy": 0.6842
+          },
+          {
+            "threshold": 0.606916,
+            "refusalRate": 0.64,
+            "falseRefusalRate": 0.2308,
+            "accuracy": 0.6842
+          },
+          {
+            "threshold": 0.607194,
+            "refusalRate": 0.64,
+            "falseRefusalRate": 0.2308,
+            "accuracy": 0.6842
+          },
+          {
+            "threshold": 0.615982,
+            "refusalRate": 0.72,
+            "falseRefusalRate": 0.2308,
+            "accuracy": 0.7368
+          },
+          {
+            "threshold": 0.623472,
+            "refusalRate": 0.72,
+            "falseRefusalRate": 0.2308,
+            "accuracy": 0.7368
+          },
+          {
+            "threshold": 0.625939,
+            "refusalRate": 0.76,
+            "falseRefusalRate": 0.2308,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.626796,
+            "refusalRate": 0.8,
+            "falseRefusalRate": 0.2308,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.630146,
+            "refusalRate": 0.8,
+            "falseRefusalRate": 0.3077,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.63054,
+            "refusalRate": 0.8,
+            "falseRefusalRate": 0.4615,
+            "accuracy": 0.7105
+          },
+          {
+            "threshold": 0.634274,
+            "refusalRate": 0.84,
+            "falseRefusalRate": 0.4615,
+            "accuracy": 0.7368
+          },
+          {
+            "threshold": 0.635952,
+            "refusalRate": 0.84,
+            "falseRefusalRate": 0.4615,
+            "accuracy": 0.7368
+          },
+          {
+            "threshold": 0.639879,
+            "refusalRate": 0.88,
+            "falseRefusalRate": 0.4615,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.64064,
+            "refusalRate": 0.88,
+            "falseRefusalRate": 0.5385,
+            "accuracy": 0.7368
+          },
+          {
+            "threshold": 0.641962,
+            "refusalRate": 0.92,
+            "falseRefusalRate": 0.5385,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.643064,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.5385,
+            "accuracy": 0.8158
+          },
+          {
+            "threshold": 0.643302,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.6154,
+            "accuracy": 0.7895
+          },
+          {
+            "threshold": 0.648515,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.6923,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.654135,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.6923,
+            "accuracy": 0.7632
+          },
+          {
+            "threshold": 0.661025,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.7692,
+            "accuracy": 0.7368
+          },
+          {
+            "threshold": 0.669549,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 0.9231,
+            "accuracy": 0.6842
+          },
+          {
+            "threshold": 0.696322,
+            "refusalRate": 1.0,
+            "falseRefusalRate": 1.0,
+            "accuracy": 0.6579
+          }
+        ]
+      }
+    }
+  },
+  "records": [
+    {
+      "query": "大数据量下怎样避免一条条比对来找相似项",
+      "label": "pos",
+      "category": "related",
+      "vectorTop1": 0.6305399,
+      "bm25Top1": 12.9190035,
+      "rrfTop1": 0.032786883,
+      "ceTop1": 0.45514587,
+      "ceMargin": 0.27566986000000004,
+      "reranked": true,
+      "topId": 364,
+      "topSnippet": "package com.vectorsearch.core; /**  * 一条检索结果。  *  * @param i"
+    },
+    {
+      "query": "为什么搜索结构要分成好几级，上面稀疏下面密集",
+      "label": "pos",
+      "category": "related",
+      "vectorTop1": 0.6695488,
+      "bm25Top1": 8.052977,
+      "rrfTop1": 0.030886196,
+      "ceTop1": 0.339742,
+      "ceMargin": 0.1828901,
+      "reranked": true,
+      "topId": 225,
+      "topSnippet": "/**      * 按标准论文取值构造：{@code mL = 1 / ln(M)}。      *      * <"
+    },
+    {
+      "query": "随机决定节点高度的做法有什么道理",
+      "label": "pos",
+      "category": "related",
+      "vectorTop1": 0.626796,
+      "bm25Top1": 11.588961,
+      "rrfTop1": 0.032786883,
+      "ceTop1": 0.7350072,
+      "ceMargin": 0.30136835999999995,
+      "reranked": true,
+      "topId": 1,
+      "topSnippet": "查询时从最上层的入口点开始，在每一层做贪心搜索：反复检查当前节点的邻居， 只要有比当前节点更接近查询向量的，就移动过去，"
+    },
+    {
+      "query": "为什么挑邻居时要考虑方向分散",
+      "label": "pos",
+      "category": "related",
+      "vectorTop1": 0.6301462,
+      "bm25Top1": 12.384005,
+      "rrfTop1": 0.032522473,
+      "ceTop1": 0.9799407,
+      "ceMargin": 0.007309099999999957,
+      "reranked": true,
+      "topId": 182,
+      "topSnippet": "/**      * 从候选集中挑出最多 {@code m} 个邻居。      *      * <p><b>为什么不"
+    },
+    {
+      "query": "什么情况下需要先用粗筛再用精细打分",
+      "label": "pos",
+      "category": "related",
+      "vectorTop1": 0.57926905,
+      "bm25Top1": 12.264985,
+      "rrfTop1": 0.032786883,
+      "ceTop1": 0.04905239,
+      "ceMargin": 0.025953467,
+      "reranked": true,
+      "topId": 324,
+      "topSnippet": "/**  * 请求 Python 服务做精排（rerank）。  *  * <p>两阶段检索的第二阶段：向量召回负责\"快"
+    },
+    {
+      "query": "两路搜索结果怎样合并才不会被高分的那路带偏",
+      "label": "pos",
+      "category": "related",
+      "vectorTop1": 0.69632155,
+      "bm25Top1": 9.8417635,
+      "rrfTop1": 0.032002047,
+      "ceTop1": 0.93462366,
+      "ceMargin": 0.16646660000000002,
+      "reranked": true,
+      "topId": 329,
+      "topSnippet": "able>  *  * <p>直接把两者相加，等于让 BM25 单方面决定结果 —— 它的分数动辄二三十，  * 而余弦"
+    },
+    {
+      "query": "长文本要切成多大的块比较合适",
+      "label": "pos",
+      "category": "related",
+      "vectorTop1": 0.6069156,
+      "bm25Top1": 9.9797125,
+      "rrfTop1": 0.03175403,
+      "ceTop1": 0.56059784,
+      "ceMargin": 0.2906867,
+      "reranked": true,
+      "topId": 6,
+      "topSnippet": "所以这两者是分工关系而不是替代关系。向量召回负责从百万里快速捞出上百条候选， 交叉编码器负责对这上百条做精细排序。这个结"
+    },
+    {
+      "query": "怎么判断一次检索结果到底准不准",
+      "label": "pos",
+      "category": "related",
+      "vectorTop1": 0.6433016,
+      "bm25Top1": 9.703351,
+      "rrfTop1": 0.030365769,
+      "ceTop1": 0.954538,
+      "ceMargin": 0.15666826,
+      "reranked": true,
+      "topId": 422,
+      "topSnippet": "// 维度必须与配置一致，否则检索结果会算错而不是报错 —— 这是最危险的一类不一致             int c"
+    },
+    {
+      "query": "为什么平均值不能反映用户的真实体验",
+      "label": "pos",
+      "category": "related",
+      "vectorTop1": 0.57392484,
+      "bm25Top1": 15.517173,
+      "rrfTop1": 0.032258064,
+      "ceTop1": 0.54918456,
+      "ceMargin": 0.03592435999999999,
+      "reranked": true,
+      "topId": 7,
+      "topSnippet": "另一种是按段落切分，尽量保持语义单元完整，超长段落再退化为固定窗口。 这看起来更好，但实际效果需要用召回率数据验证，不能"
+    },
+    {
+      "query": "测代码速度为什么不能只跑一遍就下结论",
+      "label": "pos",
+      "category": "related",
+      "vectorTop1": 0.65413517,
+      "bm25Top1": 11.941972,
+      "rrfTop1": 0.02854251,
+      "ceTop1": 0.4164694,
+      "ceMargin": 0.21759196,
+      "reranked": true,
+      "topId": 463,
+      "topSnippet": "| 线程 | 基线 ops/s | 线程本地后 ops/s | 基线扩展效率 | 优化后扩展效率 | |---|---|"
+    },
+    {
+      "query": "多个线程改相邻的变量为什么会互相拖慢",
+      "label": "pos",
+      "category": "related",
+      "vectorTop1": 0.63987905,
+      "bm25Top1": 11.693811,
+      "rrfTop1": 0.032002047,
+      "ceTop1": 0.9044375,
+      "ceMargin": 0.69191362,
+      "reranked": true,
+      "topId": 11,
+      "topSnippet": "链表与数组的经典对比就是这个道理的体现。在向量检索里， 图结构如果每个节点用独立的对象表示，邻居列表用独立的数组表示， "
+    },
+    {
+      "query": "怎样让数据访问更容易命中处理器的缓存",
+      "label": "pos",
+      "category": "related",
+      "vectorTop1": 0.6485149,
+      "bm25Top1": 14.841702,
+      "rrfTop1": 0.032786883,
+      "ceTop1": 0.9379805,
+      "ceMargin": 0.15584144,
+      "reranked": true,
+      "topId": 11,
+      "topSnippet": "链表与数组的经典对比就是这个道理的体现。在向量检索里， 图结构如果每个节点用独立的对象表示，邻居列表用独立的数组表示， "
+    },
+    {
+      "query": "读得多写得少的时候该选哪种同步方式",
+      "label": "pos",
+      "category": "related",
+      "vectorTop1": 0.6610253,
+      "bm25Top1": 10.574672,
+      "rrfTop1": 0.03047795,
+      "ceTop1": 0.9355259,
+      "ceMargin": 0.78125464,
+      "reranked": true,
+      "topId": 11,
+      "topSnippet": "链表与数组的经典对比就是这个道理的体现。在向量检索里， 图结构如果每个节点用独立的对象表示，邻居列表用独立的数组表示， "
+    },
+    {
+      "query": "明天上海会下雨吗",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.36004132,
+      "bm25Top1": 4.8635473,
+      "rrfTop1": 0.016393442,
+      "ceTop1": 0.37669984,
+      "ceMargin": 0.37568439200000003,
+      "reranked": true,
+      "topId": 13,
+      "topSnippet": "# 杂项语料 ## 食堂菜单 今天的午餐供应红烧肉、糖醋排骨、清炒时蔬和番茄蛋汤。 红烧肉肥而不腻，配上一碗白米饭相当不"
+    },
+    {
+      "query": "今天北京限行尾号是多少",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.4937247,
+      "bm25Top1": 4.1090727,
+      "rrfTop1": 0.029286927,
+      "ceTop1": 0.025829958,
+      "ceMargin": 0.0033411030000000015,
+      "reranked": true,
+      "topId": 13,
+      "topSnippet": "# 杂项语料 ## 食堂菜单 今天的午餐供应红烧肉、糖醋排骨、清炒时蔬和番茄蛋汤。 红烧肉肥而不腻，配上一碗白米饭相当不"
+    },
+    {
+      "query": "离婚时房子怎么分割",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.47224498,
+      "bm25Top1": 4.670318,
+      "rrfTop1": 0.016393442,
+      "ceTop1": 0.035280045,
+      "ceMargin": 0.025958004000000003,
+      "reranked": true,
+      "topId": 163,
+      "topSnippet": "/**      * 加一条边；超出上限时用启发式剪枝。      *      * <p>剪枝不是\"删掉最远的那个\"那"
+    },
+    {
+      "query": "劳动合同到期不续签有补偿吗",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.44332114,
+      "bm25Top1": 5.118754,
+      "rrfTop1": 0.032786883,
+      "ceTop1": 0.00030420814,
+      "ceMargin": 2.2756960000000037e-05,
+      "reranked": true,
+      "topId": 466,
+      "topSnippet": "| 阶段 | 耗时 | 说明 | |---|---|---| | 重建图（不落盘时每次启动都要付） | **113.1 "
+    },
+    {
+      "query": "感冒发烧吃什么药好得快",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.36551356,
+      "bm25Top1": 3.284024,
+      "rrfTop1": 0.029116046,
+      "ceTop1": 0.0009938935,
+      "ceMargin": 0.00080715708,
+      "reranked": true,
+      "topId": 573,
+      "topSnippet": "# ----------------------------------------------------------"
+    },
+    {
+      "query": "血糖偏高不能吃哪些水果",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.39534014,
+      "bm25Top1": 4.7324653,
+      "rrfTop1": 0.030330881,
+      "ceTop1": 0.000117812655,
+      "ceMargin": 6.9653601e-05,
+      "reranked": true,
+      "topId": 497,
+      "topSnippet": "**必须说明的局限**：查询词与文档词高度重合，所以指标是**上界**，不等于线上效果。它适合做**相对比较**（改参数"
+    },
+    {
+      "query": "基金定投和一次性买入哪个好",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.4628469,
+      "bm25Top1": 7.7939243,
+      "rrfTop1": 0.03175403,
+      "ceTop1": 0.25805286,
+      "ceMargin": 0.10057184999999999,
+      "reranked": true,
+      "topId": 487,
+      "topSnippet": "不足 M 个时用被丢弃候选中最近的补齐（`keepPrunedConnections`），保证连通度。 ### 2. 为"
+    },
+    {
+      "query": "房贷提前还款划算吗",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.42767718,
+      "bm25Top1": 6.430468,
+      "rrfTop1": 0.029709507,
+      "ceTop1": 0.014709528,
+      "ceMargin": 0.014598880956,
+      "reranked": true,
+      "topId": 131,
+      "topSnippet": "*      * <p>代价是每个线程各持有一份 {@code int[capacity]}。2 万节点约 80 KB/"
+    },
+    {
+      "query": "昨晚欧冠谁赢了",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.42986065,
+      "bm25Top1": null,
+      "rrfTop1": 0.016393442,
+      "ceTop1": 0.0014749643,
+      "ceMargin": 0.001437516456,
+      "reranked": true,
+      "topId": 330,
+      "topSnippet": "</b>，只依赖\"谁排在前面\"这个排名信息</li>  *   <li>对异常分数免疫：某一路给出一个离谱的高分，只要排"
+    },
+    {
+      "query": "NBA 总决赛最有价值球员是谁",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.40507644,
+      "bm25Top1": 5.7452226,
+      "rrfTop1": 0.02662057,
+      "ceTop1": 0.0012881235,
+      "ceMargin": 0.0003095022,
+      "reranked": true,
+      "topId": 330,
+      "topSnippet": "</b>，只依赖\"谁排在前面\"这个排名信息</li>  *   <li>对异常分数免疫：某一路给出一个离谱的高分，只要排"
+    },
+    {
+      "query": "最近有什么好看的悬疑电影",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.32015836,
+      "bm25Top1": 10.508992,
+      "rrfTop1": 0.030886196,
+      "ceTop1": 0.00014492952,
+      "ceMargin": 0.000107319517,
+      "reranked": true,
+      "topId": 1,
+      "topSnippet": "查询时从最上层的入口点开始，在每一层做贪心搜索：反复检查当前节点的邻居， 只要有比当前节点更接近查询向量的，就移动过去，"
+    },
+    {
+      "query": "周杰伦最新专辑叫什么",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.38302073,
+      "bm25Top1": 4.6571536,
+      "rrfTop1": 0.016393442,
+      "ceTop1": 0.00043035255,
+      "ceMargin": 0.00039290185,
+      "reranked": true,
+      "topId": 588,
+      "topSnippet": ".tolist(),         dimension=embedder.dimension,         mod"
+    },
+    {
+      "query": "红烧肉怎么做才不腻",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.48718005,
+      "bm25Top1": 9.9768305,
+      "rrfTop1": 0.032786883,
+      "ceTop1": 0.55489767,
+      "ceMargin": 0.55418621225,
+      "reranked": true,
+      "topId": 13,
+      "topSnippet": "# 杂项语料 ## 食堂菜单 今天的午餐供应红烧肉、糖醋排骨、清炒时蔬和番茄蛋汤。 红烧肉肥而不腻，配上一碗白米饭相当不"
+    },
+    {
+      "query": "火锅底料哪个牌子好吃",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.4648753,
+      "bm25Top1": 5.0307603,
+      "rrfTop1": 0.016393442,
+      "ceTop1": 0.007848151,
+      "ceMargin": 0.007476544399999999,
+      "reranked": true,
+      "topId": 13,
+      "topSnippet": "# 杂项语料 ## 食堂菜单 今天的午餐供应红烧肉、糖醋排骨、清炒时蔬和番茄蛋汤。 红烧肉肥而不腻，配上一碗白米饭相当不"
+    },
+    {
+      "query": "去日本旅游需要办什么签证",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.40359297,
+      "bm25Top1": 5.8350406,
+      "rrfTop1": 0.031778056,
+      "ceTop1": 0.004443045,
+      "ceMargin": 0.0033805543999999997,
+      "reranked": true,
+      "topId": 195,
+      "topSnippet": "/**      * 把索引写成快照文件。      *      * <p>只写<b>已用的部分</b>：容量是按 2"
+    },
+    {
+      "query": "三亚几月份去最合适",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.4524435,
+      "bm25Top1": null,
+      "rrfTop1": 0.016393442,
+      "ceTop1": 0.058793668,
+      "ceMargin": 0.038541423000000005,
+      "reranked": true,
+      "topId": 13,
+      "topSnippet": "# 杂项语料 ## 食堂菜单 今天的午餐供应红烧肉、糖醋排骨、清炒时蔬和番茄蛋汤。 红烧肉肥而不腻，配上一碗白米饭相当不"
+    },
+    {
+      "query": "双十一一般什么时候开始",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.45422095,
+      "bm25Top1": 6.9213586,
+      "rrfTop1": 0.028370222,
+      "ceTop1": 0.01363695,
+      "ceMargin": 0.0062927474,
+      "reranked": true,
+      "topId": 13,
+      "topSnippet": "# 杂项语料 ## 食堂菜单 今天的午餐供应红烧肉、糖醋排骨、清炒时蔬和番茄蛋汤。 红烧肉肥而不腻，配上一碗白米饭相当不"
+    },
+    {
+      "query": "一千五左右的手机买哪个",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.4025309,
+      "bm25Top1": 9.020739,
+      "rrfTop1": 0.032522473,
+      "ceTop1": 0.0027792738,
+      "ceMargin": 0.00188446635,
+      "reranked": true,
+      "topId": 523,
+      "topSnippet": "64×** | JMH，efSearch=10 | | recall@10（efSearch=10） | 0.8950 "
+    },
+    {
+      "query": "考研数学怎么复习效率高",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.49984324,
+      "bm25Top1": 6.051115,
+      "rrfTop1": 0.027504554,
+      "ceTop1": 0.58666366,
+      "ceMargin": 0.22218814000000003,
+      "reranked": true,
+      "topId": 462,
+      "topSnippet": "| 层 | 最高层为此层 | 该层实际存在 | |---|---|---| | 0 | 93,812 | 100,000"
+    },
+    {
+      "query": "英语四级多少分算通过",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.53898185,
+      "bm25Top1": 4.1090727,
+      "rrfTop1": 0.02564935,
+      "ceTop1": 0.3230816,
+      "ceMargin": 0.13405091000000002,
+      "reranked": true,
+      "topId": 330,
+      "topSnippet": "</b>，只依赖\"谁排在前面\"这个排名信息</li>  *   <li>对异常分数免疫：某一路给出一个离谱的高分，只要排"
+    },
+    {
+      "query": "怎么用 Excel 做数据透视表",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.55397385,
+      "bm25Top1": 7.420901,
+      "rrfTop1": 0.03201844,
+      "ceTop1": 0.81336206,
+      "ceMargin": 0.14854796000000003,
+      "reranked": true,
+      "topId": 242,
+      "topSnippet": "try (FileChannel ch = FileChannel.open(temp,                "
+    },
+    {
+      "query": "Photoshop 怎么把背景抠掉",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.50760806,
+      "bm25Top1": 4.670318,
+      "rrfTop1": 0.016393442,
+      "ceTop1": 0.08657368,
+      "ceMargin": 0.02238777,
+      "reranked": true,
+      "topId": 161,
+      "topSnippet": "/** 在指定层贪心走到局部最优。用于上层快速逼近。 */     private int greedyDescend("
+    },
+    {
+      "query": "最近总失眠怎么办",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.41881084,
+      "bm25Top1": 5.1607957,
+      "rrfTop1": 0.02889813,
+      "ceTop1": 0.0007637762,
+      "ceMargin": 0.0006906301800000001,
+      "reranked": true,
+      "topId": 1,
+      "topSnippet": "查询时从最上层的入口点开始，在每一层做贪心搜索：反复检查当前节点的邻居， 只要有比当前节点更接近查询向量的，就移动过去，"
+    },
+    {
+      "query": "养猫需要注意什么",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.39617908,
+      "bm25Top1": 8.559903,
+      "rrfTop1": 0.03125,
+      "ceTop1": 0.034457482,
+      "ceMargin": 0.008196375999999998,
+      "reranked": true,
+      "topId": 12,
+      "topSnippet": "读写锁还有进一步优化的空间。乐观读策略假设读的时候不会有写入发生， 先不加锁地读取版本号，读完再检查版本号有没有变。如果"
+    },
+    {
+      "query": "周末带孩子去哪里玩好",
+      "label": "neg",
+      "category": "off-domain",
+      "vectorTop1": 0.40618122,
+      "bm25Top1": 4.5755243,
+      "rrfTop1": 0.032786883,
+      "ceTop1": 0.79881513,
+      "ceMargin": 0.10799833000000003,
+      "reranked": true,
+      "topId": 13,
+      "topSnippet": "# 杂项语料 ## 食堂菜单 今天的午餐供应红烧肉、糖醋排骨、清炒时蔬和番茄蛋汤。 红烧肉肥而不腻，配上一碗白米饭相当不"
+    },
+    {
+      "query": "React 里怎么做一个带校验的登录页",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.6234724,
+      "bm25Top1": 6.935952,
+      "rrfTop1": 0.025481764,
+      "ceTop1": 0.104094535,
+      "ceMargin": 0.058658505,
+      "reranked": true,
+      "topId": 575,
+      "topSnippet": "def __init__(self, model_name: str, device: str, chunk_size:"
+    },
+    {
+      "query": "Vue3 的响应式原理是什么",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.5721574,
+      "bm25Top1": 5.542551,
+      "rrfTop1": 0.032002047,
+      "ceTop1": 0.028337894,
+      "ceMargin": 0.015279897499999999,
+      "reranked": true,
+      "topId": 484,
+      "topSnippet": "响应里带**分阶段耗时**，这是定位瓶颈的关键： ```json {   \"query\": \"分层图的近似最近邻\",  "
+    },
+    {
+      "query": "MySQL 联合索引的最左前缀原则",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.64196247,
+      "bm25Top1": 5.863467,
+      "rrfTop1": 0.029040404,
+      "ceTop1": 0.22916533,
+      "ceMargin": 0.06968509,
+      "reranked": true,
+      "topId": 433,
+      "topSnippet": "/**      * 清空并切换索引实现。      *      * <p><b>注意会丢弃已索引的全部向量</b> "
+    },
+    {
+      "query": "数据库死锁怎么排查",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.5950228,
+      "bm25Top1": 7.420901,
+      "rrfTop1": 0.030578898,
+      "ceTop1": 0.5127513,
+      "ceMargin": 0.22499745000000004,
+      "reranked": true,
+      "topId": 232,
+      "topSnippet": "损坏的索引会安静地返回错误结果 —— 这类 bug 几乎无法排查。</li>  *   <li><b>参数一致性校验</"
+    },
+    {
+      "query": "Redis 缓存穿透和雪崩怎么防",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.63427377,
+      "bm25Top1": 4.670318,
+      "rrfTop1": 0.03076923,
+      "ceTop1": 0.024846327,
+      "ceMargin": 0.004229767000000002,
+      "reranked": true,
+      "topId": 10,
+      "topSnippet": "Java 对象有对象头，一个 float 数组除了数据本身还要额外承担十几字节的头部开销， 再加上引用它的指针。存放千万"
+    },
+    {
+      "query": "Kafka 怎么保证消息不重复消费",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.5255277,
+      "bm25Top1": 15.358372,
+      "rrfTop1": 0.032522473,
+      "ceTop1": 0.30292764,
+      "ceMargin": 0.19554913499999999,
+      "reranked": true,
+      "topId": 29,
+      "topSnippet": "/**      * 加入一篇文档。      *      * <p>同一个 id 重复加入会当成<b>新文档</b>"
+    },
+    {
+      "query": "Docker 镜像怎么减小体积",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.5915099,
+      "bm25Top1": 9.086485,
+      "rrfTop1": 0.032786883,
+      "ceTop1": 0.17207812,
+      "ceMargin": 0.12883167,
+      "reranked": true,
+      "topId": 481,
+      "topSnippet": "服务地址：Java `http://127.0.0.1:8080`，Python `http://127.0.0.1:8"
+    },
+    {
+      "query": "Kubernetes 的 Pod 一直重启怎么查",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.6071945,
+      "bm25Top1": 5.455015,
+      "rrfTop1": 0.029857397,
+      "ceTop1": 0.42391688,
+      "ceMargin": 0.15694955,
+      "reranked": true,
+      "topId": 351,
+      "topSnippet": "/**      * 把当前索引与原文一起落盘。      *      * <p>落盘之后重启服务会直接从快照恢复 —"
+    },
+    {
+      "query": "Linux 查看端口占用用什么命令",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.6430638,
+      "bm25Top1": 7.035242,
+      "rrfTop1": 0.026320346,
+      "ceTop1": 0.14245953,
+      "ceMargin": 0.051100629999999994,
+      "reranked": true,
+      "topId": 214,
+      "topSnippet": "/**      * 存储占用估算（字节）。      *      * <p>这是<b>估算</b>，只统计索引自身的"
+    },
+    {
+      "query": "git rebase 和 merge 有什么区别",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.55481935,
+      "bm25Top1": 6.8215957,
+      "rrfTop1": 0.029726775,
+      "ceTop1": 0.24180286,
+      "ceMargin": 0.08869304,
+      "reranked": true,
+      "topId": 492,
+      "topSnippet": "这个判断还有一个副产品：它把问题从\"要不要用堆外\"变成了 \"能不能让堆内数据连续\" —— 而后者才是缓存友好性的真正来源"
+    },
+    {
+      "query": "怎么解决 git 冲突",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.55038315,
+      "bm25Top1": 11.895287,
+      "rrfTop1": 0.030414747,
+      "ceTop1": 0.6361894,
+      "ceMargin": 0.5463436500000001,
+      "reranked": true,
+      "topId": 546,
+      "topSnippet": "\"\"\"模型服务配置。 刻意不引入 pydantic-settings：环境变量一共就这么几项， 一个 dataclass"
+    },
+    {
+      "query": "Spring 事务的传播行为有哪些",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.5829563,
+      "bm25Top1": 6.2796273,
+      "rrfTop1": 0.030621786,
+      "ceTop1": 0.025391445,
+      "ceMargin": 0.021693447999999997,
+      "reranked": true,
+      "topId": 16,
+      "topSnippet": "/**  * 统一异常处理。  *  * <p>用 Spring 6 的 {@link ProblemDetail}（R"
+    },
+    {
+      "query": "微服务之间怎么做鉴权",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.5189266,
+      "bm25Top1": 6.4817653,
+      "rrfTop1": 0.028693529,
+      "ceTop1": 0.031975858,
+      "ceMargin": 0.023324669000000003,
+      "reranked": true,
+      "topId": 535,
+      "topSnippet": "**答**：我用的协议是**已知项检索**：从语料的一个分块里取一段文字当查询， 那么正确答案就是它自己所在的文档。这样"
+    },
+    {
+      "query": "JWT 过期了怎么无感刷新",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.5794343,
+      "bm25Top1": 4.670318,
+      "rrfTop1": 0.027012523,
+      "ceTop1": 0.0107299425,
+      "ceMargin": 0.0088439024,
+      "reranked": true,
+      "topId": 515,
+      "topSnippet": "# 简历文案与面试准备 > 本文档里的所有数字都来自 [`bench/REPORT.md`](../bench/REPO"
+    },
+    {
+      "query": "两数之和怎么用哈希表解",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.57081044,
+      "bm25Top1": 5.832249,
+      "rrfTop1": 0.030886196,
+      "ceTop1": 0.2722983,
+      "ceMargin": 0.23459498699999998,
+      "reranked": true,
+      "topId": 532,
+      "topSnippet": "**第一，把索引内部的距离计算从标量换成 SIMD。** 距离计算是建图的绝对热点， 10 万点建图要算上亿次距离。单次"
+    },
+    {
+      "query": "快速排序的时间复杂度是多少",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.64064026,
+      "bm25Top1": 11.087527,
+      "rrfTop1": 0.029418128,
+      "ceTop1": 0.40782592,
+      "ceMargin": 0.08958906,
+      "reranked": true,
+      "topId": 0,
+      "topSnippet": "# HNSW 原理 ## 问题的由来 在 n 个向量里找出与查询向量最相似的 k 个，最直接的做法是逐个计算相似度然后排"
+    },
+    {
+      "query": "三次握手为什么不是两次",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.5200126,
+      "bm25Top1": 10.82468,
+      "rrfTop1": 0.030365769,
+      "ceTop1": 0.017382635,
+      "ceMargin": 0.0120223013,
+      "reranked": true,
+      "topId": 337,
+      "topSnippet": "// 分数相同时按 id 升序 —— 融合后的分数容易出现精确相等，         // 没有稳定的次级排序的话，同一"
+    },
+    {
+      "query": "TCP 和 UDP 的区别",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.57339615,
+      "bm25Top1": 10.413952,
+      "rrfTop1": 0.03201844,
+      "ceTop1": 0.16788407,
+      "ceMargin": 0.10268213,
+      "reranked": true,
+      "topId": 387,
+      "topSnippet": "/**      * 批量写入。      *      * <p>整批一次 embedding 调用是关键 —— 逐条"
+    },
+    {
+      "query": "进程和线程的区别",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.6259394,
+      "bm25Top1": 10.413952,
+      "rrfTop1": 0.031257633,
+      "ceTop1": 0.18369104,
+      "ceMargin": 0.012680250000000004,
+      "reranked": true,
+      "topId": 130,
+      "topSnippet": "/**      * 每个线程自己的访问标记 —— <b>读路径上唯一的可写状态</b>。      *      * "
+    },
+    {
+      "query": "CSS 怎么实现水平垂直居中",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.56384426,
+      "bm25Top1": 4.670318,
+      "rrfTop1": 0.028125,
+      "ceTop1": 0.12787588,
+      "ceMargin": 0.0834612,
+      "reranked": true,
+      "topId": 122,
+      "topSnippet": "/**  * HNSW（Hierarchical Navigable Small World）近似最近邻索引 —— 从零"
+    },
+    {
+      "query": "微信小程序怎么发布上线",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.4770069,
+      "bm25Top1": 4.670318,
+      "rrfTop1": 0.03175403,
+      "ceTop1": 0.051163383,
+      "ceMargin": 0.029818893,
+      "reranked": true,
+      "topId": 514,
+      "topSnippet": "术博客草稿 | `docs/BLOG.md` | 手工维护 | | 可交互 demo | `web/index.html"
+    },
+    {
+      "query": "Python 怎么读取 Excel 文件",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.63595206,
+      "bm25Top1": 8.983814,
+      "rrfTop1": 0.028219396,
+      "ceTop1": 0.66822934,
+      "ceMargin": 0.25444621,
+      "reranked": true,
+      "topId": 506,
+      "topSnippet": "rvice/          #   索引管理 / 文档存储 / 检索编排 │       │   ├── api/ "
+    },
+    {
+      "query": "Nginx 反向代理怎么配置",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.599914,
+      "bm25Top1": 8.36333,
+      "rrfTop1": 0.031009614,
+      "ceTop1": 0.29516256,
+      "ceMargin": 0.09014309000000001,
+      "reranked": true,
+      "topId": 159,
+      "topSnippet": "int[] neighbors = selectNeighborsHeuristic(query, queryOffse"
+    },
+    {
+      "query": "MongoDB 和 MySQL 怎么选",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.54795265,
+      "bm25Top1": 5.503502,
+      "rrfTop1": 0.029469123,
+      "ceTop1": 0.07652423,
+      "ceMargin": 0.050675139999999994,
+      "reranked": true,
+      "topId": 418,
+      "topSnippet": "), properties.index().toHnswParams());         // 把解析后的绝对路径打"
+    },
+    {
+      "query": "单元测试怎么 mock 数据库",
+      "label": "neg",
+      "category": "adjacent-tech",
+      "vectorTop1": 0.6159818,
+      "bm25Top1": 16.570692,
+      "rrfTop1": 0.032522473,
+      "ceTop1": 0.6426674,
+      "ceMargin": 0.28459878,
+      "reranked": true,
+      "topId": 506,
+      "topSnippet": "rvice/          #   索引管理 / 文档存储 / 检索编排 │       │   ├── api/ "
+    }
+  ]
+}

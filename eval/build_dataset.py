@@ -119,8 +119,6 @@ def make_query(chunk: str, target_length: int, rng: random.Random) -> str | None
         query += sentence
         if len(query) >= target_length:
             break
-        if len(query) >= target_length * 2:
-            break
 
     query = re.sub(r"\s+", " ", query).strip()
     if len(query) < 8:
@@ -186,7 +184,7 @@ def read_corpus(corpus_dir: Path, strip_code: bool = False) -> list[dict]:
             continue
         if strip_code:
             text = strip_non_prose(text)
-        documents.append({"source": str(path.relative_to(corpus_dir)), "text": text})
+        documents.append({"source": path.relative_to(corpus_dir).as_posix(), "text": text})
     return documents
 
 

@@ -60,6 +60,23 @@ def speedup(before: float, after: float) -> str:
     return "持平"
 
 
+def memory_delta(before: float, after: float) -> str:
+    """内存占用变化。
+
+    `speedup` 的语义是「越大越好」，内存恰好相反：after 更小才是更省。
+    以前这里直接复用 speedup，会印出「改造后 2.00x 更快」——
+    读者会真以为内存占用「更快」了，而不是更省了。
+    """
+    if after <= 0:
+        return "—"
+    ratio = before / after
+    if ratio >= 1.05:
+        return f"{ratio:.2f}x 更省内存"
+    if ratio <= 0.95:
+        return f"{1 / ratio:.2f}x 多占内存"
+    return "持平"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="对比两次基准结果")
     parser.add_argument("--before", help="改造前的 recall.json")
@@ -120,7 +137,11 @@ def main() -> int:
         bv, av = b_hnsw.get(key), a_hnsw.get(key)
         if bv is None or av is None:
             continue
-        change = speedup(float(bv), float(av)) if key in ("buildMillis",) else ""
+        change = ""
+        if key == "buildMillis":
+            change = speedup(float(bv), float(av))
+        elif key == "heapDeltaBytes":
+            change = memory_delta(float(bv), float(av))
         print(f"{label:<24}{fmt(bv):>16}{fmt(av):>16}{change:>14}")
 
     print()
@@ -168,7 +189,7 @@ def main() -> int:
     if "heapDeltaBytes" in b_hnsw and "heapDeltaBytes" in a_hnsw:
         print(f"    堆占用: {mib(b_hnsw['heapDeltaBytes'])} MB -> "
               f"{mib(a_hnsw['heapDeltaBytes'])} MB "
-              f"（{speedup(b_hnsw['heapDeltaBytes'], a_hnsw['heapDeltaBytes'])}）")
+              f"（{memory_delta(b_hnsw['heapDeltaBytes'], a_hnsw['heapDeltaBytes'])}）")
     print("=" * 70)
 
     return 1 if regressions else 0

@@ -99,10 +99,11 @@ def main() -> int:
     ]:
         copied += copy_file(source, TARGET / name)
 
-    # 3. Java 源码（含大量标识符，BM25 的主场）
+    # 3. Java 源码（保留相对包路径，避免不同包同名类互相覆盖）
     java_root = ROOT / "vector-search-java" / "src" / "main" / "java"
     for path in sorted(java_root.rglob("*.java")):
-        copied += copy_file(path, TARGET / "java" / path.name)
+        rel_name = path.relative_to(java_root).as_posix().replace("/", "_")
+        copied += copy_file(path, TARGET / "java" / rel_name)
 
     # 4. Python 源码
     for path in sorted((ROOT / "model-service" / "app").glob("*.py")):

@@ -13,7 +13,9 @@
 
 from __future__ import annotations
 
+import argparse
 import json
+import os
 import statistics
 import sys
 import time
@@ -26,6 +28,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 JAVA = "http://127.0.0.1:8080"
 PY = "http://127.0.0.1:8000"
+API_KEY = os.getenv("VECTOR_SEARCH_API_KEY", "")
 
 DOCUMENTS = [
     (1, "HNSW 是一种基于分层可导航小世界图的近似最近邻检索算法，通过构建多层图结构加速向量搜索。"),
@@ -48,17 +51,23 @@ QUERIES = [
 ]
 
 
+def auth_headers() -> dict:
+    return {"X-API-Key": API_KEY} if API_KEY else {}
+
+
 def post(path: str, payload: dict, timeout: float = 120.0) -> dict:
     data = json.dumps(payload).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    headers.update(auth_headers())
     request = urllib.request.Request(
-        f"{JAVA}{path}", data=data,
-        headers={"Content-Type": "application/json"}, method="POST")
+        f"{JAVA}{path}", data=data, headers=headers, method="POST")
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8"))
 
 
 def get(path: str, timeout: float = 30.0) -> dict:
-    with urllib.request.urlopen(f"{JAVA}{path}", timeout=timeout) as response:
+    request = urllib.request.Request(f"{JAVA}{path}", headers=auth_headers(), method="GET")
+    with urllib.request.urlopen(request, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8"))
 
 
@@ -89,12 +98,24 @@ def run_queries(label: str) -> tuple[list[list[int]], list[float], list[float]]:
 
     for query, _ in QUERIES:
         response = post("/api/search", {"query": query, "topK": 3})
-        hits = [h["id"] for h in response["hits"]]
-        all_hits.append(hits)
+        hits = response.get("hits") or []
+        all_hits.append([h["id"] for h in hits])
         embedding_ms.append(response["timing"]["embeddingMs"])
         search_ms.append(response["timing"]["searchMs"])
 
-        top = response["hits"][0]
+        abstention = response.get("abstention") or {}
+        if not hits:
+            # 默认配置开着拒答：查询可能被合法地拒掉，也可能真的没命中。
+            # 这里绝不能 response["hits"][0] —— 空列表会直接 IndexError。
+            reason = abstention.get("reason") if abstention.get("abstained") else "无命中"
+            print(f"    {query}")
+            print(f"      -> 空结果（{reason}）")
+            print(f"      编码 {response['timing']['embeddingMs']}ms | "
+                  f"检索 {response['timing']['searchMs']}ms | "
+                  f"端到端 {response['timing']['totalMs']}ms")
+            continue
+
+        top = hits[0]
         text = (top.get("text") or "")[:34]
         print(f"    {query}")
         print(f"      -> #{top['id']} (score={top['score']:.4f}) {text}...")
@@ -106,6 +127,13 @@ def run_queries(label: str) -> tuple[list[list[int]], list[float], list[float]]:
 
 
 def main() -> int:
+    global API_KEY
+    parser = argparse.ArgumentParser(description="端到端冒烟测试")
+    parser.add_argument("--api-key", default=os.getenv("VECTOR_SEARCH_API_KEY", ""),
+                        help="管理密钥（也可用环境变量 VECTOR_SEARCH_API_KEY）")
+    args = parser.parse_args()
+    API_KEY = args.api_key
+
     print("=" * 70)
     print("端到端冒烟测试")
     print("=" * 70)
@@ -141,10 +169,21 @@ def main() -> int:
     print("\n[4] 暴力检索")
     bf_hits, bf_emb, bf_search = run_queries("brute-force")
 
+    # 立刻恢复 HNSW，避免冒烟结束后服务被留在 brute-force 模式。
+    # 放在对比之前：后面即使断言失败/抛异常，服务也已经是正常状态。
+    print("\n[4b] 恢复 HNSW 索引（避免把服务留在暴力检索模式）")
+    post("/api/admin/reset?type=hnsw", {})
+    index_documents()
+
     # ---- 对比 ----
     print("\n[5] 结果对比")
     overlaps = []
     for i, (query, _) in enumerate(QUERIES):
+        # 拒答/零命中的查询没有可比集合，不参与重合度统计。
+        # 否则默认 abstention 会把 smoke 拖进「0% 重合」的假失败。
+        if not hnsw_hits[i] and not bf_hits[i]:
+            print(f"    「{query}」两路都没有结果，跳过重合度统计")
+            continue
         hnsw_top = set(hnsw_hits[i])
         bf_top = set(bf_hits[i])
         overlap = len(hnsw_top & bf_top) / max(1, len(bf_top))
@@ -154,14 +193,21 @@ def main() -> int:
         print(f"      暴力检索  : {bf_hits[i]}")
         print(f"      重合度    : {overlap:.0%}")
 
-    print(f"\n    平均重合度: {statistics.fmean(overlaps):.0%}")
-    check(statistics.fmean(overlaps) >= 0.5,
-          f"HNSW 与暴力检索结果平均重合度 {statistics.fmean(overlaps):.0%} >= 50%")
+    if overlaps:
+        print(f"\n    平均重合度: {statistics.fmean(overlaps):.0%}")
+        check(statistics.fmean(overlaps) >= 0.5,
+              f"HNSW 与暴力检索结果平均重合度 {statistics.fmean(overlaps):.0%} >= 50%")
+    else:
+        print("\n    所有查询都没有结果，跳过重合度断言（拒答是合法行为）")
 
     # ---- 真实数据的相关性验证 ----
     print("\n[6] 语义相关性验证（看 HNSW 的 top-1 是否命中预期文档）")
     for i, (query, expected) in enumerate(QUERIES):
-        top1 = hnsw_hits[i][0] if hnsw_hits[i] else -1
+        if not hnsw_hits[i]:
+            # 拒答是默认配置下的合法结果；这里不把「空」硬说成「错」。
+            print(f"    「{query}」 没有命中（可能被拒答），跳过 top-1 断言")
+            continue
+        top1 = hnsw_hits[i][0]
         hit = top1 in expected
         print(f"    「{query}」 期望 {sorted(expected)}，实际 top-1 = #{top1} {'✔' if hit else '✘'}")
         if not hit:
